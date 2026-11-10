@@ -1,0 +1,120 @@
+@import 'tailwindcss';
+@import './styles/font.css';
+@import './styles/workspace.css';
+@import './styles/settings.css';
+@import './engines.css';
+@import './styles/shell.css';
+@import './styles/quick.css';
+.settings-card {
+  padding: 24px;
+  margin-bottom: 24px;
+  background: var(--surface-container-low);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.settings-card input,
+.settings-card textarea {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  background: transparent;
+}
+.settings-card textarea {
+  min-height: 120px;
+}
+.settings-card label {
+  font-weight: 500;
+}
+.settings-card p {
+  color: var(--on-surface-variant);
+  line-height: 1.65;
+}
+.settings-card table {
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.settings-card th,
+.settings-card td {
+  padding: 12px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--outline-variant);
+  overflow-wrap: anywhere;
+}
+.settings-card th {
+  font-weight: 550;
+}
+.settings-card:has(table) {
+  overflow-x: auto;
+}
+.preset-grid {
+  margin-top: 24px;
+}
+@media (max-width: 1100px) {
+  .preset-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Shared page rhythm: external spacing belongs to the page stack, not individual cards. */
+.main main > .settings-card,
+.main main > .preset-grid,
+.main main > .page-heading {
+  margin-block: 0;
+}
+.home-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.home-flow-grid,
+.home-frequency-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.home-flow-grid .feature-card,
+.home-frequency-grid .feature-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.home-flow-grid h3,
+.home-frequency-grid h3 {
+  font-size: 16px;
+}
+.home-flow-grid p,
+.home-frequency-grid p {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.flow-engine-hint {
+  font-size: 12px;
+  color: var(--primary);
+  margin-top: auto;
+}
+.recent-conversion strong,
+.preset-card p,
+.engine-card p {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1200px) {
+  .home-flow-grid,
+  .home-frequency-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,34 @@
+import { FileImage, FileText, FileAudio, Film, FolderArchive } from 'lucide-react';
+import { isMedia, isVideo } from '../lib/media';
+import type { Format } from '../model';
+export default function CategoryIcon({ format, size = 21 }: { format: Format; size?: number }) {
+  const Icon = ['zip', 'sevenz', 'tar', 'tgz', 'txz', 'gz', 'extract', 'folder', 'frames'].includes(
+    format,
+  )
+    ? FolderArchive
+    : [
+          'docx',
+          'doc',
+          'odt',
+          'rtf',
+          'pptx',
+          'markdown',
+          'html',
+          'pdf',
+          'txt',
+          'csv',
+          'tsv',
+          'json',
+          'yaml',
+          'toml',
+          'xml',
+          'xlsx',
+        ].includes(format)
+      ? FileText
+      : isVideo(format)
+        ? Film
+        : isMedia(format)
+          ? FileAudio
+          : FileImage;
+  return <Icon size={size} />;
+}

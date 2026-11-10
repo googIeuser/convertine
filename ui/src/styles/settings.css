@@ -1,0 +1,348 @@
+/* Settings Page & Card Layout */
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 24px;
+}
+
+.settings-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  container-type: inline-size;
+}
+
+.preferences {
+  border: 1px solid var(--outline-variant);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 0 24px;
+}
+
+.preferences h2 {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--on-surface);
+  padding: 18px 0 14px;
+  margin: 0;
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+/* Preference Row */
+.preference-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.preference-row:last-child {
+  border-bottom: 0;
+}
+
+.preference-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.preference-info h3 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--on-surface);
+  margin: 0;
+}
+
+.preference-info p {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--on-surface-variant);
+  margin-top: 5px;
+  max-width: 520px;
+}
+
+/* Preference Control Area */
+.preference-control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* Consistent Control Inputs & Selects (~34px height) */
+.preference-control select,
+.preference-control input:not([type='checkbox']) {
+  height: 34px;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+  padding: 0 12px;
+  font-size: 14px;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease;
+}
+
+.preference-control select:focus,
+.preference-control input:not([type='checkbox']):focus {
+  border-color: var(--primary);
+}
+
+.preference-control select {
+  width: 220px;
+  cursor: pointer;
+}
+
+.preference-control input[type='text'],
+.preference-control input:not([type]) {
+  width: 220px;
+}
+
+.preference-control input.folder-input {
+  width: 320px;
+}
+
+.preference-control input.number-input,
+.preference-control input[type='number'] {
+  width: 100px;
+  text-align: right;
+}
+
+/* Radix dropdown triggers inside preference rows */
+.preference-control .select {
+  height: 34px;
+  width: 220px;
+  padding: 0 12px;
+  font-size: 14px;
+  box-sizing: border-box;
+  background: var(--surface-container-high);
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--on-surface);
+  cursor: pointer;
+}
+
+.concurrency-row .preference-control .select {
+  width: 100px;
+}
+
+.preference-control .button {
+  height: 34px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+/* Shortcut input group */
+.shortcut-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shortcut-group input {
+  width: 160px;
+}
+
+/* Diagnostics & update controls */
+.button-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.update-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.update-status {
+  font-size: 14px;
+  color: var(--on-surface-variant);
+}
+
+/* Save status stays in document flow so it cannot cover settings cards. */
+.settings-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 14px 24px;
+  background: var(--surface);
+  border: 1px solid var(--outline-variant);
+  border-radius: 16px;
+  margin-top: 16px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  z-index: 10;
+}
+
+.settings-status {
+  font-size: 14px;
+  color: var(--tertiary);
+  font-weight: 550;
+}
+
+/* Stack controls under the text when the settings column is narrow */
+@container (max-width: 720px) {
+  .preference-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .preference-control {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .preference-control select,
+  .preference-control input:not([type='checkbox']),
+  .preference-control .select {
+    width: 100%;
+    max-width: 320px;
+  }
+
+  .shortcut-group {
+    width: 100%;
+  }
+
+  .shortcut-group input {
+    flex: 1;
+  }
+}
+
+/* Material switches and settings surfaces */
+.settings-page {
+  padding-bottom: 8px;
+}
+.preferences {
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface-container-low);
+}
+.preferences h2 {
+  font-size: 18px;
+  padding-block: 24px 16px;
+}
+.preference-info h3 {
+  font-size: 14px;
+  font-weight: 550;
+}
+.preference-info p {
+  font-size: 13px;
+}
+.preference-row {
+  padding-block: 20px;
+  gap: 24px;
+}
+.preference-control input:not([type='checkbox']),
+.preference-control select,
+.preference-control .select {
+  min-height: 48px;
+  height: auto;
+  font-size: 14px;
+  border-radius: 12px;
+  background: transparent;
+  border-color: var(--outline);
+}
+.preference-control .button {
+  min-height: 40px;
+  height: auto;
+  font-size: 14px;
+}
+.preference-control {
+  max-width: 100%;
+}
+.preference-toggle {
+  position: relative;
+  display: inline-flex;
+  width: 52px;
+  height: 32px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.preference-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  z-index: 1;
+  cursor: pointer;
+}
+.preference-toggle-slider {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--outline);
+  background: var(--surface-container-highest);
+  border-radius: 999px;
+  transition: background 200ms var(--easing);
+}
+.preference-toggle-slider::before {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 6px;
+  top: 6px;
+  border-radius: 999px;
+  background: var(--outline);
+  transition: all 200ms var(--easing);
+}
+.preference-toggle input:checked + .preference-toggle-slider {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.preference-toggle input:checked + .preference-toggle-slider::before {
+  width: 24px;
+  height: 24px;
+  top: 2px;
+  left: 22px;
+  background: var(--on-primary);
+}
+.preference-toggle input:active + .preference-toggle-slider::before {
+  width: 28px;
+  height: 28px;
+  top: 0;
+}
+.preference-toggle input:checked:active + .preference-toggle-slider::before {
+  left: 20px;
+}
+.preference-toggle input:focus-visible + .preference-toggle-slider {
+  outline: 3px solid var(--primary);
+  outline-offset: 4px;
+}
+.preference-toggle.disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.preference-toggle input:disabled {
+  cursor: default;
+}
+.settings-footer {
+  border: 0;
+  border-radius: 16px;
+  padding: 16px 24px;
+  background: var(--surface-container-high);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--shadow) 10%, transparent);
+}
+.settings-status {
+  color: var(--tertiary);
+}
+.update-controls {
+  flex-wrap: wrap;
+}

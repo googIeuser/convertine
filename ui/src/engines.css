@@ -1,0 +1,89 @@
+.engines-panel {
+  padding: 20px;
+}
+.engine-heading,
+.engine-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.engine-actions {
+  justify-content: flex-start;
+  margin-top: 16px;
+}
+.engine-heading h2,
+.engine-heading h3 {
+  font-weight: 600;
+}
+.engine-card {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--outline-variant);
+}
+.engine-card:last-child {
+  border-bottom: 0;
+}
+.engine-card p {
+  margin: 8px 0;
+}
+.engine-card dl {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 12px;
+}
+.engine-card dt,
+.subtle {
+  color: var(--on-surface-variant);
+}
+.engine-card dd,
+.engine-url,
+.engine-license code {
+  overflow-wrap: anywhere;
+}
+.engine-diagnostic {
+  color: var(--primary);
+  font-size: 12px;
+}
+.engine-license {
+  max-width: 620px;
+  width: calc(100% - 40px);
+  max-height: 80vh;
+  margin: auto;
+  padding: 28px;
+  color: var(--on-surface);
+  background: var(--surface);
+  border: 1px solid var(--outline-variant);
+  border-radius: 28px;
+}
+.engine-license::backdrop {
+  background: color-mix(in srgb, var(--scrim) 40%, transparent);
+}
+.engine-license p,
+.engine-license details {
+  margin: 14px 0;
+}
+.engine-license code,
+.engine-url {
+  font-size: 12px;
+}
+.engine-license h2 {
+  font-weight: 600;
+  font-size: 20px;
+}
+
+.media-option {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+}
+.media-plan {
+  margin: 12px 0;
+  color: var(--primary);
+  font-size: 12px;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--primary);
+  transition: width 0.15s linear;
+}

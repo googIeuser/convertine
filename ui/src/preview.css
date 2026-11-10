@@ -1,0 +1,42 @@
+.preview-panel {
+  border-top: 1px solid var(--outline-variant);
+  padding-bottom: 16px;
+}
+.preview-details {
+  display: grid;
+  gap: 6px;
+  padding: 12px 18px;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+}
+.preview-images {
+  display: flex;
+  gap: 12px;
+  padding: 0 18px;
+}
+.preview-images > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+}
+.preview-images img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}
+.preview-comparison {
+  position: relative;
+  height: 260px;
+  margin: 0 18px;
+}
+.preview-comparison img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.preview-panel input[type='range'] {
+  width: calc(100% - 36px);
+  margin: 12px 18px 0;
+}
