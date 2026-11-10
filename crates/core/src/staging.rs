@@ -1,0 +1,295 @@
+//! File-backed output ownership for external writers. A sidecar is locked while
+//! the actual output remains writable by the engine (Windows byte-range locks).
+use crate::{Conflict, Error, Result};
+use std::{
+    ffi::OsString,
+    fs,
+    path::{Path, PathBuf},
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+// tempfile forwards persist paths directly to Win32 rather than using std::fs's
+// extended-length conversion. Keep both its source and destination in that spelling.
+pub(crate) fn publication_path(path: &Path) -> Result<PathBuf> {
+    #[cfg(windows)]
+    {
+        // A bare file name has an empty parent, which canonicalize rejects.
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let name = path
+            .file_name()
+            .ok_or_else(|| Error::Usage("Output filename".into()))?;
+        Ok(fs::canonicalize(parent)?.join(name))
+    }
+    #[cfg(not(windows))]
+    {
+        Ok(path.to_path_buf())
+    }
+}
+static PUBLICATION: Mutex<()> = Mutex::new(());
+pub(crate) const SCRATCH_MARKER: &[u8] = b"Convertine scratch v1\n";
+
+/// Private verification workspace. A typed, locked sidecar distinguishes it
+/// from user folders and from regular output partials during crash recovery.
+pub(crate) struct ScratchDir {
+    dir: Option<tempfile::TempDir>,
+    lease: fs::File,
+    lease_path: PathBuf,
+}
+impl ScratchDir {
+    pub(crate) fn new(parent: &Path) -> Result<Self> {
+        use std::io::Write;
+        let dir = tempfile::Builder::new()
+            .prefix(crate::TEMP_PREFIX)
+            .suffix(".partial")
+            .tempdir_in(fs::canonicalize(parent)?)?;
+        let lease_path = dir.path().with_extension("lease");
+        let mut lease = fs::OpenOptions::new()
+            .create_new(true)
+            .read(true)
+            .write(true)
+            .open(&lease_path)?;
+        fs2::FileExt::lock_exclusive(&lease)?;
+        lease.write_all(SCRATCH_MARKER)?;
+        lease.sync_all()?;
+        Ok(Self {
+            dir: Some(dir),
+            lease,
+            lease_path,
+        })
+    }
+    pub(crate) fn path(&self) -> &Path {
+        self.dir.as_ref().map_or(Path::new(""), |d| d.path())
+    }
+}
+impl Drop for ScratchDir {
+    fn drop(&mut self) {
+        // Keep ownership locked until recursive removal completes. If removal
+        // fails, leave the marker for the next stale-partial recovery pass.
+        if self.dir.take().is_some_and(|d| d.close().is_err()) {
+            return;
+        }
+        let _ = fs2::FileExt::unlock(&self.lease);
+        let _ = fs::remove_file(&self.lease_path);
+    }
+}
+pub struct FileStage {
+    path: Option<tempfile::TempPath>,
+    lease: fs::File,
+    lease_path: PathBuf,
+}
+impl FileStage {
+    pub fn new(dir: &Path) -> Result<Self> {
+        fs::create_dir_all(dir)?;
+        if fs2::available_space(dir)? < 16 * 1024 * 1024 {
+            return Err(Error::Io(std::io::Error::other(
+                "Insufficient free disk space",
+            )));
+        }
+        let temp = tempfile::Builder::new()
+            .prefix(crate::TEMP_PREFIX)
+            .suffix(".partial")
+            .tempfile_in(fs::canonicalize(dir)?)?;
+        let path = temp.into_temp_path();
+        let lease_path = path.with_extension("lease");
+        let lease = fs::OpenOptions::new()
+            .create_new(true)
+            .read(true)
+            .write(true)
+            .open(&lease_path)?;
+        fs2::FileExt::lock_exclusive(&lease)?;
+        Ok(Self {
+            path: Some(path),
+            lease,
+            lease_path,
+        })
+    }
+    pub fn path(&self) -> &Path {
+        self.path.as_deref().map_or(Path::new(""), |p| p)
+    }
+    pub fn publish(
+        mut self,
+        dest: &Path,
+        policy: Conflict,
+        sources: &[PathBuf],
+        cancel: &AtomicBool,
+    ) -> Result<(PathBuf, bool)> {
+        if cancel.load(Ordering::Acquire) {
+            return Err(Error::Cancelled);
+        }
+        fs::File::options()
+            .write(true)
+            .open(self.path())?
+            .sync_all()?;
+        let _guard = PUBLICATION
+            .lock()
+            .map_err(|_| Error::Io(std::io::Error::other("Publication lock")))?;
+        let (target, skipped) = destination(dest, policy, sources)?;
+        if skipped {
+            return Ok((target, true));
+        }
+        let mut path = self
+            .path
+            .take()
+            .ok_or_else(|| Error::Verification("Missing staged output".into()))?;
+        let mut target = target;
+        loop {
+            if cancel.load(Ordering::Acquire) {
+                return Err(Error::Cancelled);
+            }
+            let persistent = publication_path(&target)?;
+            let result = if policy == Conflict::Overwrite {
+                path.persist(&persistent)
+            } else {
+                path.persist_noclobber(&persistent)
+            };
+            match result {
+                Ok(()) => return Ok((target, false)),
+                Err(e)
+                    if e.error.kind() == std::io::ErrorKind::AlreadyExists
+                        && policy == Conflict::Rename =>
+                {
+                    path = e.path;
+                    target = destination(dest, policy, sources)?.0;
+                }
+                Err(e) => return Err(e.error.into()),
+            }
+        }
+    }
+}
+impl Drop for FileStage {
+    fn drop(&mut self) {
+        let _ = fs2::FileExt::unlock(&self.lease);
+        let _ = fs::remove_file(&self.lease_path);
+    }
+}
+pub fn destination(dest: &Path, policy: Conflict, sources: &[PathBuf]) -> Result<(PathBuf, bool)> {
+    let sources = sources
+        .iter()
+        .map(fs::canonicalize)
+        .collect::<std::io::Result<Vec<_>>>()?;
+    let mut target = dest.to_path_buf();
+    let mut n = 1;
+    loop {
+        let exists = target.exists();
+        let source = exists && sources.contains(&fs::canonicalize(&target)?);
+        if source && policy != Conflict::Rename {
+            return Err(Error::Usage("Cannot overwrite the source file".into()));
+        }
+        if exists && policy == Conflict::Skip {
+            return Ok((target, true));
+        }
+        if (exists && policy == Conflict::Rename) || source {
+            let mut name = dest
+                .file_stem()
+                .ok_or_else(|| Error::Usage("Output name".into()))?
+                .to_os_string();
+            name.push(format!(" ({n})"));
+            if let Some(ext) = dest.extension() {
+                name.push(".");
+                name.push(ext);
+            }
+            target = dest.with_file_name(name);
+            n += 1;
+            continue;
+        }
+        return Ok((target, false));
+    }
+}
+pub fn output_name(input: &Path, extension: &str) -> Result<OsString> {
+    let mut name = input
+        .file_stem()
+        .ok_or_else(|| Error::Usage("Input name".into()))?
+        .to_os_string();
+    name.push(".");
+    name.push(extension);
+    Ok(name)
+}
+pub fn publish_directory(
+    temp: tempfile::TempDir,
+    dest: &Path,
+    policy: Conflict,
+    sources: &[PathBuf],
+    cancel: &AtomicBool,
+) -> Result<(PathBuf, bool)> {
+    if cancel.load(Ordering::Acquire) {
+        return Err(Error::Cancelled);
+    }
+    let _guard = PUBLICATION
+        .lock()
+        .map_err(|_| Error::Io(std::io::Error::other("Publication lock")))?;
+    let (target, skip) = destination(dest, policy, sources)?;
+    if skip {
+        return Ok((target, true));
+    }
+    // Atomic directory overwrite cannot preserve an existing nonempty folder.
+    if target.exists() {
+        return Err(Error::Usage(
+            "Overwriting folder outputs is unsupported; choose rename".into(),
+        ));
+    }
+    fs::rename(temp.path(), &target)?;
+    Ok((target, false))
+}
+
+pub fn path_bytes(path: &Path) -> Result<u64> {
+    if path.is_file() {
+        return Ok(fs::metadata(path)?.len());
+    }
+    let mut bytes = 0u64;
+    for (index, e) in walkdir::WalkDir::new(path)
+        .follow_links(false)
+        .into_iter()
+        .enumerate()
+    {
+        if index > 100000 {
+            return Err(Error::Limit("Output folder entry count".into()));
+        }
+        let e = e.map_err(|e| Error::Io(std::io::Error::other(e)))?;
+        if e.file_type().is_file() {
+            bytes = bytes.saturating_add(fs::metadata(e.path())?.len());
+        }
+    }
+    Ok(bytes)
+}
+
+/// Normalize filesystem stem edges and bound UTF-8 bytes while retaining a collision-resistant suffix.
+pub fn sanitize_output_stem(input: &str) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    let mut stem = input.trim_end_matches([' ', '.']).to_owned();
+    if stem.is_empty() {
+        stem = "_".into();
+    }
+    if stem.len() > 240 {
+        let mut end = 227;
+        while !stem.is_char_boundary(end) {
+            end -= 1;
+        }
+        let hash = format!("{:x}", Sha256::digest(input.as_bytes()));
+        stem = format!(
+            "{}-{}",
+            stem[..end].trim_end_matches([' ', '.']),
+            &hash[..12]
+        );
+    }
+    if crate::archive::safe_path(&stem)?.components().count() != 1 {
+        return Err(Error::Usage("Output filename".into()));
+    }
+    Ok(stem)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bare_output_name_publishes_in_current_directory() {
+        let path = publication_path(Path::new("combined.pdf")).expect("bare file name");
+        assert!(path.is_absolute(), "{path:?}");
+        assert_eq!(path.file_name(), Some(std::ffi::OsStr::new("combined.pdf")));
+    }
+}
