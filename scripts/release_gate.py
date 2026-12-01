@@ -4,6 +4,7 @@ NSIS is inspected without installing it, using a developer's 7-Zip-compatible
 CLI. That inspection tool is never included in Convertine distributions.
 """
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -14,6 +15,21 @@ import subprocess
 import tempfile
 import zipfile
 from release_support import project_version
+
+# These exact members of the pinned Windows wheels contain upstream CI paths.
+# Limit the exception to the standard hosted Windows account and unchanged bytes.
+UPSTREAM_RUNNER_MEMBERS = {
+    'specialty/packages/numpy/__config__.py': '6f45261856e649dc5cedc0a9390f0cd32fa33e693de00508836c458316dc52f7',
+    'specialty/packages/numpy-2.5.5.dist-info/DELVEWHEEL': '1010acf818059085f93567c50eec94d1ec098a92c9de7421ccfa0bb2c434a7e9',
+    'specialty/packages/rawpy/_rawpy.cp313-win_amd64.pyd': '8e3d93e3d48667b6bf146ed8f1e4446321cec9133b76394c29648095a2188dd8',
+    'specialty/packages/contourpy/util/_build_config.py': 'ddad4b8af2826f8f778374e02f96b25960f009586eb5f5f4c1d3402d355c86fe',
+}
+HOSTED_RUNNER_PATTERNS = {
+    'USERNAME': 'runneradmin',
+    'profile-user': 'runneradmin',
+    'USERPROFILE': 'c:/users/runneradmin',
+    'profile': 'c:/users/runneradmin',
+}
 
 def personal_patterns(root: Path) -> dict[str, str]:
     patterns = {'profile': str(Path.home()), 'worktree': str(root.resolve())}
@@ -43,6 +59,16 @@ def find_sensitive(data: bytes, patterns: dict[str, str]) -> list[str]:
             hits.append(label)
     return hits
 
+def scan_content(data: bytes, patterns: dict[str, str], package_path: str | None) -> list[str]:
+    hits = find_sensitive(data, patterns)
+    if not hits or not package_path:
+        return hits
+    expected = UPSTREAM_RUNNER_MEMBERS.get(package_path)
+    if expected and hashlib.sha256(data).hexdigest() == expected:
+        return [label for label in hits
+                if patterns[label].replace('\\', '/').casefold() != HOSTED_RUNNER_PATTERNS.get(label)]
+    return hits
+
 def scan_zip(data: bytes, patterns: dict[str, str], label: str) -> list[dict]:
     hits = []
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
@@ -55,14 +81,17 @@ def scan_zip(data: bytes, patterns: dict[str, str], label: str) -> list[dict]:
             with archive.open(entry) as stream: content = stream.read(256*1024**2 + 1)
             if len(content) > 256*1024**2: raise ValueError('Inspection stream limit')
             member = label + '/' + entry.filename
-            found = sorted(set(find_sensitive(content, patterns) + find_sensitive(member.encode('utf-8'), patterns)))
+            found = sorted(set(scan_content(content, patterns, entry.filename)
+                               + find_sensitive(member.encode('utf-8'), patterns)))
             if found: hits.append({'file': member, 'kinds': found})
             if entry.filename.lower().endswith('.zip'): hits += scan_zip(content, patterns, member)
     return hits
 
-def scan_file(path: Path, patterns: dict[str, str], label: str) -> list[dict]:
+def scan_file(path: Path, patterns: dict[str, str], label: str,
+              package_path: str | None = None) -> list[dict]:
     data = path.read_bytes()
-    found = sorted(set(find_sensitive(data, patterns) + find_sensitive(label.encode('utf-8'), patterns)))
+    found = sorted(set(scan_content(data, patterns, package_path)
+                       + find_sensitive(label.encode('utf-8'), patterns)))
     result = [{'file':label, 'kinds':found}] if found else []
     if path.suffix.lower() == '.zip': result += scan_zip(data, patterns, label)
     return result
@@ -80,7 +109,9 @@ def scan_installer(path: Path, patterns: dict[str, str]) -> list[dict]:
         if result.returncode: raise RuntimeError('NSIS extraction failed; gate cannot skip package contents')
         files = [p for p in Path(tmp).rglob('*') if p.is_file()]
         if not any(p.name == 'convertine.exe' for p in files): raise RuntimeError('NSIS payload EXE missing')
-        for file in files: hits += scan_file(file, patterns, path.name+'/'+file.relative_to(tmp).as_posix())
+        for file in files:
+            relative = file.relative_to(tmp).as_posix()
+            hits += scan_file(file, patterns, path.name+'/'+relative, relative)
     return hits
 
 def main() -> int:

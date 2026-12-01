@@ -1,12 +1,14 @@
 import io
+import hashlib
 import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 from release_build import release_environment
 from release_support import clean_cargo_package, project_version
-from release_gate import find_sensitive, scan_zip
+from release_gate import UPSTREAM_RUNNER_MEMBERS, find_sensitive, scan_content, scan_zip
 
 
 class ReleaseTools(unittest.TestCase):
@@ -57,6 +59,16 @@ class ReleaseTools(unittest.TestCase):
         with zipfile.ZipFile(stream, 'w') as z:
             z.writestr('builder/private.txt', b'')
         self.assertTrue(scan_zip(stream.getvalue(), {'username':'builder'}, 'fixture'))
+
+    def test_upstream_exception_requires_exact_asset_and_hosted_account(self):
+        member = 'specialty/packages/numpy/__config__.py'
+        data = b'C:/Users/runneradmin/private'
+        patterns = {'profile': r'C:\Users\runneradmin', 'USERNAME': 'runneradmin',
+                    'worktree': 'C:/Users/runneradmin/private'}
+        with patch.dict(UPSTREAM_RUNNER_MEMBERS, {member: hashlib.sha256(data).hexdigest()}):
+            self.assertEqual(scan_content(data, patterns, member), ['worktree'])
+            self.assertEqual(scan_content(data, patterns, None), list(patterns))
+            self.assertEqual(scan_content(data + b'!', patterns, member), list(patterns))
 
     def test_gate_casefolds_non_ascii_names_in_both_encodings(self):
         for encoding in ['utf-8', 'utf-16le']:

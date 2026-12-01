@@ -18,7 +18,11 @@ try {
         python -X utf8 scripts/collect_notices.py
         if ($LASTEXITCODE) { throw 'License notice collection failed' }
     }
-    $buildArguments=@('tauri','build','--target','x86_64-pc-windows-msvc')
+    $buildCommand=@('cargo','tauri')
+    if ($env:CONVERTINE_TAURI_CLI_JS) {
+        $buildCommand=@('node',$env:CONVERTINE_TAURI_CLI_JS)
+    }
+    $buildArguments=@('build','--target','x86_64-pc-windows-msvc')
     if (-not $NoBundle) {
         $extraConfig=Join-Path $root '.deps/bundle-extra.json'
         $extra=@{bundle=@{resources=@{
@@ -48,8 +52,12 @@ try {
     elseif ($SignedUpdates) { throw 'Signed updates require an installer bundle' }
     if ($DebugBuild) { $buildArguments+='--debug' }
     if ($NoBundle) { $buildArguments+='--no-bundle' }
-    if ($DebugBuild) { cargo @buildArguments }
-    else { python -X utf8 scripts/release_build.py cargo @buildArguments }
+    if ($DebugBuild) {
+        $executable=$buildCommand[0]
+        $arguments=@($buildCommand[1])+$buildArguments
+        & $executable @arguments
+    }
+    else { python -X utf8 scripts/release_build.py @buildCommand @buildArguments }
     if ($LASTEXITCODE) { throw "Desktop build failed: $LASTEXITCODE" }
     if (-not $DebugBuild) {
         python -X utf8 scripts/release_gate.py --binaries --tree

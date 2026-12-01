@@ -31,8 +31,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           & ./scripts/setup-libjxl.ps1
           'C:\Program Files\7-Zip' >> $env:GITHUB_PATH
-          cargo install tauri-cli --version 2.13.0 --locked
+          npm install --prefix .deps/tauri-cli --no-audit --no-fund @tauri-apps/cli@2.13.0
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "CONVERTINE_TAURI_CLI_JS=$(Join-Path $PWD '.deps/tauri-cli/node_modules/@tauri-apps/cli/tauri.js')" >> $env:GITHUB_ENV
           npm ci --prefix ui
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:CONVERTINE_ENGINES_DIR = Join-Path $env:RUNNER_TEMP 'convertine-release-engines'
