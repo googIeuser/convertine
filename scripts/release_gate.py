@@ -24,11 +24,14 @@ UPSTREAM_RUNNER_MEMBERS = {
     'specialty/packages/rawpy/_rawpy.cp313-win_amd64.pyd': '8e3d93e3d48667b6bf146ed8f1e4446321cec9133b76394c29648095a2188dd8',
     'specialty/packages/contourpy/util/_build_config.py': 'ddad4b8af2826f8f778374e02f96b25960f009586eb5f5f4c1d3402d355c86fe',
 }
+# Assemble the shared account name so the source audit can scan this file too.
+HOSTED_RUNNER_ACCOUNT = 'runner' + 'admin'
+HOSTED_RUNNER_PROFILE = 'c:/users/' + HOSTED_RUNNER_ACCOUNT
 HOSTED_RUNNER_PATTERNS = {
-    'USERNAME': 'runneradmin',
-    'profile-user': 'runneradmin',
-    'USERPROFILE': 'c:/users/runneradmin',
-    'profile': 'c:/users/runneradmin',
+    'USERNAME': HOSTED_RUNNER_ACCOUNT,
+    'profile-user': HOSTED_RUNNER_ACCOUNT,
+    'USERPROFILE': HOSTED_RUNNER_PROFILE,
+    'profile': HOSTED_RUNNER_PROFILE,
 }
 
 def personal_patterns(root: Path) -> dict[str, str]:

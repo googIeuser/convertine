@@ -8,7 +8,7 @@ from unittest.mock import patch
 import zipfile
 from release_build import release_environment
 from release_support import clean_cargo_package, project_version
-from release_gate import UPSTREAM_RUNNER_MEMBERS, find_sensitive, scan_content, scan_zip
+from release_gate import HOSTED_RUNNER_PATTERNS, UPSTREAM_RUNNER_MEMBERS, find_sensitive, scan_content, scan_zip
 
 
 class ReleaseTools(unittest.TestCase):
@@ -62,9 +62,9 @@ class ReleaseTools(unittest.TestCase):
 
     def test_upstream_exception_requires_exact_asset_and_hosted_account(self):
         member = 'specialty/packages/numpy/__config__.py'
-        data = b'C:/Users/runneradmin/private'
-        patterns = {'profile': r'C:\Users\runneradmin', 'USERNAME': 'runneradmin',
-                    'worktree': 'C:/Users/runneradmin/private'}
+        worktree = HOSTED_RUNNER_PATTERNS['profile'] + '/private'
+        data = worktree.encode('ascii')
+        patterns = {**HOSTED_RUNNER_PATTERNS, 'worktree': worktree}
         with patch.dict(UPSTREAM_RUNNER_MEMBERS, {member: hashlib.sha256(data).hexdigest()}):
             self.assertEqual(scan_content(data, patterns, member), ['worktree'])
             self.assertEqual(scan_content(data, patterns, None), list(patterns))

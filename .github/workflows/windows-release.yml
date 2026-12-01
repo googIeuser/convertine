@@ -25,6 +25,8 @@ jobs:
         with:
           python-version: '3.13'
           architecture: x64
+      - name: Audit release sources
+        run: python -X utf8 scripts/release_gate.py --tree
       - name: Prepare build tools
         shell: pwsh
         run: |
