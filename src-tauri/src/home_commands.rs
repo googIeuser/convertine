@@ -8,7 +8,13 @@ pub async fn home_data(state: State<'_, Backend>) -> Result<serde_json::Value, S
     let engines = state.engines.clone();
     blocking(state.io.clone(), move || {
         let mut available = std::collections::BTreeMap::new();
-        for id in [EngineId::Ffmpeg, EngineId::Pdfium, EngineId::Libreoffice] {
+        for id in [
+            EngineId::Ffmpeg,
+            EngineId::Pdfium,
+            EngineId::Libreoffice,
+            EngineId::Libredwg,
+            EngineId::Heic,
+        ] {
             let present = engines.resolve(id).map_err(|e| e.to_string())?.is_some();
             available.insert(id.key(), present);
         }

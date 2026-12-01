@@ -105,7 +105,7 @@ impl Registry {
                 self.capabilities.push(Capability{source,target,engine_id:if id==EngineId::Pandoc{"pandoc"}else{"libreoffice"},required_deps:if id==EngineId::Pandoc{"Pandoc (external GPL process)"}else{"LibreOffice (external process)"},lossless_class:Fidelity::Lossy,metadata:"Document semantics/layout may change; macros never intentionally executed",resource_class:"isolated profile; bounded external process, 180s timeout",animation:false,multipage:true,params:vec![],output_shape:OutputShape::File,limitations:"Requires installed tool; adapter tests only on this machine. PDF→DOCX layout fidelity not guaranteed. No macros/filters, isolated LibreOffice profile.",cost:4});
             }
         }
-        self
+        self.specialty(manager)
     }
     pub fn with_documents(manager: &EngineManager) -> Self {
         Self::default().documents(manager)

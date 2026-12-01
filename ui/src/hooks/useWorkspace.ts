@@ -24,6 +24,7 @@ import { startTransition, useEffect, useMemo, useState, useRef } from 'react';
 import {
   queueViewForPage,
   commonTargets,
+  canMergePhotos,
   defaultOutput,
   defaults,
   type FileRow,
@@ -326,7 +327,7 @@ export function useWorkspace() {
         conflict,
       };
       const requests: Request[] =
-        target === 'pdf' && (sourcePdf ? action === 'merge' : merge)
+        target === 'pdf' && (sourcePdf ? action === 'merge' : merge && canMergePhotos(selected))
           ? [
               {
                 ...base,

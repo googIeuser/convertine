@@ -16,7 +16,9 @@ import zipfile
 from release_support import project_version
 
 def personal_patterns(root: Path) -> dict[str, str]:
-    patterns = {'profile': str(Path.home()), 'worktree': str(root.resolve()), 'worktree-leaf': root.name}
+    patterns = {'profile': str(Path.home()), 'worktree': str(root.resolve())}
+    if root.name.casefold() != 'convertine':
+        patterns['worktree-leaf'] = root.name
     for key in ['USERPROFILE', 'CARGO_HOME', 'RUSTUP_HOME', 'USERNAME', 'COMPUTERNAME']:
         value = os.environ.get(key)
         if value and len(value) >= 3: patterns[key] = value

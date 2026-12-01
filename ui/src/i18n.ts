@@ -35,6 +35,13 @@ const turkish = {
   logs: 'Günlükleri göster',
   versions: 'Sürüm bilgisi',
   checkUpdates: 'Güncellemeleri denetle',
+  autoUpdate: 'Güncellemeleri otomatik denetle',
+  autoUpdateHint: 'Convertine açıkken GitHub üzerinden yeni sürümleri denetler.',
+  updateAvailable: 'Yeni sürüm hazır',
+  installUpdate: 'İndir ve yeniden başlat',
+  updateDownloading: 'Güncelleme indiriliyor',
+  cadConversionHint: '2B çizimler. Harici referanslar ve özel baskı stilleri işlenmez.',
+  specialtyPhotoHint: 'Tek görüntü, 8 bit çıktı. RAW dosyalarda üst veri aktarılmaz.',
   releasePage: 'Sürüm sayfasını aç',
   updateHint: 'GitHub’daki son sürüme bakar.',
   portable: 'Taşınabilir kip',
@@ -103,7 +110,6 @@ const turkish = {
   profileTransfer: 'Profil JSON içe / dışa aktar',
   profileExport: 'Dışa aktar',
   profileImport: 'İçe aktar',
-  avifUnavailable: 'AVIF kullanılamıyor: bir AVIF kodlayıcısı uygulanmadı.',
 
   preview: 'Önizleme',
   previewPages: 'sayfa',
@@ -187,6 +193,8 @@ const turkish = {
   engineBack: 'Vazgeç',
   engineAccept: 'Lisansı kabul et ve indir',
   engineReasons: {
+    libredwg: 'CAD dönüştürmeleri için DWG çizimlerini okur.',
+    heic: 'HEIC ve HEIF fotoğraflarının okunmasını sağlar.',
     ffmpeg:
       'İsteğe bağlı GPL derlemesi ayrı süreçte çalışır, uygulama paketine dahil edilmez. FFprobe birlikte kurulur. Hedefler gerçek muxer/encoder keşfiyle sınırlanır; donanım encoder bir kareyle sınanır.',
     ffprobe:
@@ -194,7 +202,7 @@ const turkish = {
     pdfium:
       'İsteğe bağlı DLL; PDF render adaptörü ve başarılı API yüklemesi olmadan PDF render hedefi etkinleşmez. PDFium bulunduğunda render ve metin çıkarma kullanılabilir.',
     libreoffice:
-      'Resmi sitedeki büyük MSI kendi yükleyicisini gerektirir. Convertine otomatik çalıştırmaz. Yalıtılmış profil ile gerçek headless adaptör kullanılır.',
+      'Windows kurulumu resmî LibreOffice yükleyicisini kullanır. Dönüştürmeler ayrı bir profilde çalışır.',
     pandoc:
       'Resmi siteden yüklenebilir, PATH üzerinden algılanır. Yalıtılmış profil ile gerçek headless adaptör kullanılır.',
   },
@@ -270,8 +278,7 @@ const turkish = {
   down: 'Aşağı taşı',
   unimplemented: 'Henüz uygulanmadı',
   automationSub: 'Seçtiğiniz bir klasöre gelen dosyaları otomatik dönüştürür.',
-  presetsSub:
-    'Google Fotoğraflar için JPEG, PNG ve WebP çıktı seçenekleri. AVIF kodlayıcısı kullanılamıyor.',
+  presetsSub: 'Dönüştürme ayarlarını profillerde saklayın.',
   usePreset: 'Bu biçimi kullan',
   unavailable: 'Kullanılamıyor',
   settingsSub: 'Varsayılanlar, görünüm ve Windows ayarları.',
@@ -392,6 +399,13 @@ const english: typeof turkish = {
   logs: 'Show logs',
   versions: 'Version info',
   checkUpdates: 'Check for updates',
+  autoUpdate: 'Check for updates automatically',
+  autoUpdateHint: 'Check GitHub for new releases while Convertine is open.',
+  updateAvailable: 'New version available',
+  installUpdate: 'Download and restart',
+  updateDownloading: 'Downloading update',
+  cadConversionHint: '2D drawings. External references and custom plot styles are omitted.',
+  specialtyPhotoHint: 'Single image, 8-bit output. RAW metadata is omitted.',
   releasePage: 'Open release page',
   updateHint: 'Checks GitHub for the latest release.',
   portable: 'Portable mode',
@@ -455,7 +469,6 @@ const english: typeof turkish = {
   profileTransfer: 'Import / export profile JSON',
   profileExport: 'Export',
   profileImport: 'Import',
-  avifUnavailable: 'AVIF unavailable: no AVIF encoder is implemented.',
   preview: 'Preview',
   previewPages: 'pages',
   seconds: 's',
@@ -537,13 +550,15 @@ const english: typeof turkish = {
   engineBack: 'Back',
   engineAccept: 'Accept license and download',
   engineReasons: {
+    libredwg: 'Converts DWG drawings for CAD export.',
+    heic: 'Decodes HEIC and HEIF photos.',
     ffmpeg:
       'Optional GPL build runs as a separate process and is not bundled. FFprobe is installed with it. Targets depend on real muxer/encoder discovery; hardware encoders pass a one-frame test.',
     ffprobe: 'Detected with FFmpeg. Reads real streams, duration, codecs and media properties.',
     pdfium:
       'Optional DLL for PDF rendering and text extraction. Capabilities require successful API loading.',
     libreoffice:
-      'Optional official MSI installation; Convertine does not run its installer. Headless adapter uses an isolated profile and disables remote link updates.',
+      'Windows setup can run the official LibreOffice installer. Conversions use an isolated profile.',
     pandoc:
       'Optional installation from the official site, detected on PATH or standard install locations. Capabilities require the actual executable.',
   },
@@ -611,7 +626,7 @@ const english: typeof turkish = {
   down: 'Move down',
   unimplemented: 'Not implemented yet',
   automationSub: 'Automatically converts files that arrive in a folder you choose.',
-  presetsSub: 'JPEG, PNG and WebP outputs for Google Photos. No AVIF encoder is implemented.',
+  presetsSub: 'Save conversion settings in profiles.',
   usePreset: 'Use this format',
   unavailable: 'Unavailable',
   settingsSub: 'Defaults, appearance and Windows options.',

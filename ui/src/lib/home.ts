@@ -70,6 +70,8 @@ export function relativeTime(at: number, now: number, language: string) {
 export function extensions(sources: Format[]) {
   const aliases: Partial<Record<Format, string[]>> = {
     jpeg: ['jpg', 'jpeg'],
+    raw: ['raw', 'dng', 'cr2', 'cr3', 'nef', 'nrw', 'arw', 'raf', 'orf', 'rw2', 'pef', 'srw'],
+    heic: ['heic', 'heif'],
     tiff: ['tif', 'tiff'],
     sevenz: ['7z'],
     markdown: ['md', 'markdown'],
@@ -94,6 +96,8 @@ export function homePicker(sources: Format[]): {
 }
 
 export function requiredEngine(source: Format, target: Format) {
+  if (source === 'dwg') return 'libredwg';
+  if (source === 'heic') return 'heic';
   if (source === 'pdf' && target !== 'pdf') return 'pdfium';
   if (isMedia(source) || isMedia(target)) return 'ffmpeg';
   if (source === 'docx' && target === 'pdf') return 'libreoffice';

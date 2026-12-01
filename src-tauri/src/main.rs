@@ -21,6 +21,7 @@ mod preview_commands;
 use preview_commands::*;
 mod engine_commands;
 use engine_commands::*;
+mod updates;
 
 struct Backend {
     english: std::sync::atomic::AtomicBool,
@@ -45,6 +46,8 @@ struct Backend {
     inspection: Arc<tokio::sync::Semaphore>,
     engines: external::EngineManager,
     engine_io: Arc<tokio::sync::Semaphore>,
+    update_admission: tokio::sync::Mutex<()>,
+    update_download: tokio::sync::Mutex<()>,
     preview: Arc<preview::PreviewCache>,
     preview_io: Arc<tokio::sync::Semaphore>,
 }
@@ -116,6 +119,7 @@ async fn enqueue(
     }
     let q = state.queue.clone();
     let _submission = lifecycle::Submission::new(&state.submitting);
+    let _admission = state.update_admission.lock().await;
     let ids = blocking(state.io.clone(), move || {
         q.enqueue_many(&requests).map_err(|e| e.to_string())
     })
@@ -143,6 +147,7 @@ async fn queue_action(
     state: State<'_, Backend>,
     app: tauri::AppHandle,
 ) -> std::result::Result<(), String> {
+    let _admission = state.update_admission.lock().await;
     let q = state.queue.clone();
     blocking(state.io.clone(), move || {
         q.action(id, &action).map_err(|e| e.to_string())
@@ -225,6 +230,7 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
             app.manage(appearance::CaptionState::default());
             let paths = storage::paths()?;
@@ -285,6 +291,8 @@ fn main() {
                 watcher,
                 profiles,
                 operations: OperationRegistry::default(),
+                update_admission: tokio::sync::Mutex::new(()),
+                update_download: tokio::sync::Mutex::new(()),
                 preview: Arc::new(preview::PreviewCache::new(cache, 128 * 1024 * 1024, 512)?),
                 preview_io: Arc::new(tokio::sync::Semaphore::new(1)),
                 queue,
@@ -357,7 +365,8 @@ fn main() {
             diagnostics,
             error_report,
             log_read,
-            update_check,
+            updates::update_check,
+            updates::update_install,
             release_open,
             lifecycle_state,
             app_exit,

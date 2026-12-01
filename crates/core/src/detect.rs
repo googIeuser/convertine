@@ -302,6 +302,24 @@ fn inspect_with_cancel(
     let mut header = [0u8; 512];
     let count = file.read(&mut header)?;
     file.seek(SeekFrom::Start(0))?;
+    if let Some(format) = crate::specialty::detect(path, &header[..count]) {
+        return Ok(FileInfo {
+            path: path.into(),
+            format,
+            bytes,
+            width: 0,
+            height: 0,
+            orientation: 1,
+            bits: 0,
+            channels: 0,
+            extension_mismatch: path
+                .extension()
+                .and_then(|e| e.to_str())
+                .and_then(|e| Format::parse(e).ok())
+                != Some(format),
+            media: None,
+        });
+    }
     if magic(&header[..count]).is_err() {
         if let Some(format) = crate::documents::detect(path)? {
             return Ok(FileInfo {

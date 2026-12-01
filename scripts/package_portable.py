@@ -22,6 +22,7 @@ with tempfile.TemporaryDirectory(prefix='convertine-portable-') as temporary:
     shutil.copy2(desktop, stage/'convertine.exe')
     (stage/'cli').mkdir()
     shutil.copy2(cli, stage/'cli/convertine.exe')
+    shutil.copytree(root/'.deps/specialty', stage/'specialty')
     (stage/'portable.flag').touch()
     for name in ('LICENSE-MIT','LICENSE-APACHE','THIRD_PARTY.md','DEPENDENCY_LICENSES.md','README.md','README.tr.md'):
         shutil.copy2(root/name, stage/name)

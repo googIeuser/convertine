@@ -81,7 +81,7 @@ pub fn release_from_json(s: &str) -> Result<Release> {
     release.update_available = latest.cmp_precedence(&current).is_gt();
     Ok(release)
 }
-/// Only invoked by the explicit Check for updates action. No background network task.
+/// Fetch metadata for the latest stable release.
 pub fn check_update() -> Result<Release> {
     use std::io::Read;
     let response = reqwest::blocking::Client::builder()

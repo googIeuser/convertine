@@ -126,11 +126,14 @@ fn startup_recovers_an_unusable_temp_folder_and_keeps_the_old_value() {
 
 #[test]
 fn equal_or_older_releases_are_not_updates() {
+    let current = semver::Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
+    let rebuilt = format!("v{current}+rebuilt");
+    let next = format!("v{}.{}.{}", current.major, current.minor, current.patch + 1);
     for (tag, expected) in [
         (env!("CARGO_PKG_VERSION"), false),
         ("v0.0.9", false),
-        ("v0.1.0+rebuilt", false),
-        ("v0.1.1", true),
+        (rebuilt.as_str(), false),
+        (next.as_str(), true),
     ] {
         let release = release_from_json(&format!(r#"{{"tag_name":"{tag}","html_url":"https://github.com/googIeuser/convertine/releases/tag/{tag}"}}"#)).unwrap();
         let json = serde_json::to_value(release).unwrap();

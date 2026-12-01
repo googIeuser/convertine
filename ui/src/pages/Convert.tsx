@@ -29,7 +29,16 @@ import {
   X,
 } from 'lucide-react';
 import { tr as t } from '../i18n';
-import { move, name, type Format, type Options, type Request } from '../model';
+import {
+  canMergePhotos,
+  isCad,
+  isSpecialtyPhoto,
+  move,
+  name,
+  type Format,
+  type Options,
+  type Request,
+} from '../model';
 
 import Dropdown from '../components/Dropdown';
 import FileActions from '../components/FileActions';
@@ -62,6 +71,9 @@ export default function Convert({ w }: { w: Workspace }) {
     ? (statusByPath.get(previewInput)?.output ?? undefined)
     : undefined;
   const sourcePdf = files.length > 0 && files.every((f) => f.info?.format === 'pdf');
+  const cad = files.some((f) => isCad(f.info?.format));
+  const photo = files.some((f) => isSpecialtyPhoto(f.info?.format, target));
+  const mergePhotos = target === 'pdf' && canMergePhotos(files);
   const media = files[0]?.info?.media;
   const mediaPlan = useMediaPlan(media, target, options.media ?? mediaDefaults);
   const fileActions = (
@@ -162,7 +174,7 @@ export default function Convert({ w }: { w: Workspace }) {
                       )}
                     </div>
                     <div className="row-actions">
-                      {target === 'pdf' && (merge || sourcePdf) && (
+                      {target === 'pdf' && ((mergePhotos && merge) || sourcePdf) && (
                         <>
                           <button
                             className="icon-button"
@@ -197,7 +209,9 @@ export default function Convert({ w }: { w: Workspace }) {
                 )}
               />
               <div className="panel-footer">
-                {target === 'pdf' && (merge || sourcePdf) ? t.pdfOrder : t.metadata}
+                {target === 'pdf' && ((mergePhotos && merge) || sourcePdf)
+                  ? t.pdfOrder
+                  : t.metadata}
               </div>
             </>
           ) : (
@@ -239,7 +253,9 @@ export default function Convert({ w }: { w: Workspace }) {
                 )}
               </div>
             )}
-            {target === 'pdf' && !sourcePdf && (
+            {cad && <small>{t.cadConversionHint}</small>}
+            {photo && <small>{t.specialtyPhotoHint}</small>}
+            {mergePhotos && (
               <label className="checkbox">
                 <input
                   type="checkbox"
@@ -314,7 +330,7 @@ export default function Convert({ w }: { w: Workspace }) {
                     />
                   </>
                 )}
-                {['webp', 'jxl'].includes(target) && (
+                {(['webp', 'jxl'].includes(target) || (photo && options.lossless)) && (
                   <label className="checkbox">
                     <input
                       type="checkbox"
@@ -324,7 +340,7 @@ export default function Convert({ w }: { w: Workspace }) {
                     {t.lossless}
                   </label>
                 )}
-                {!sourcePdf && ['jpeg', 'webp', 'jxl'].includes(target) && (
+                {!sourcePdf && ['jpeg', 'webp', 'jxl', 'avif'].includes(target) && (
                   <>
                     <label className="range-label">
                       {t.quality}
@@ -340,7 +356,7 @@ export default function Convert({ w }: { w: Workspace }) {
                     />
                   </>
                 )}
-                {(target === 'pdf' || sourcePdf) && (
+                {((target === 'pdf' && !cad) || sourcePdf) && (
                   <>
                     <label>{t.dpi}</label>
                     <NumberField
@@ -352,7 +368,7 @@ export default function Convert({ w }: { w: Workspace }) {
                     />
                   </>
                 )}
-                {!media && ['png', 'jpeg', 'webp', 'jxl', 'tiff'].includes(target) && (
+                {!media && ['png', 'jpeg', 'webp', 'jxl', 'tiff', 'avif'].includes(target) && (
                   <>
                     <label>{t.metadataMode}</label>
                     <Dropdown

@@ -15,6 +15,7 @@ pub async fn automation_save(
     app: tauri::AppHandle,
     state: State<'_, Backend>,
 ) -> std::result::Result<i64, String> {
+    let _admission = state.update_admission.lock().await;
     let store = state.automations.clone();
     let profiles = state.profiles.clone();
     let id = blocking(state.io.clone(), move || {

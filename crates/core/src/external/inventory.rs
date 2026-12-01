@@ -63,6 +63,8 @@ impl EngineManager {
             EngineId::Pdfium,
             EngineId::Libreoffice,
             EngineId::Pandoc,
+            EngineId::Libredwg,
+            EngineId::Heic,
         ] {
             if cancel.load(Ordering::Acquire) {
                 return Err(Error::Cancelled);
@@ -81,7 +83,7 @@ impl EngineManager {
                 formats: formats.split(',').map(str::to_owned).collect(),
                 disk_bytes: 0,
                 official_url: official_url.into(),
-                install_available: matches!(id, EngineId::Ffmpeg | EngineId::Pdfium),
+                install_available: super::manifest(id).is_ok(),
                 install_reason: install_reason.into(),
             };
             if let Some(path) = &r.path {
@@ -106,15 +108,17 @@ impl EngineManager {
                     .modified()?
                     .duration_since(UNIX_EPOCH)
                     .map_or(0, |d| d.as_nanos().min(u128::from(u64::MAX)) as u64);
-                if id == EngineId::Pdfium {
-                    r.version = fs::read(self.root.join("pdfium/receipt.json"))
+                if matches!(id, EngineId::Pdfium | EngineId::Heic) {
+                    r.version = fs::read(self.root.join(id.key()).join("receipt.json"))
                         .ok()
                         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
                         .and_then(|v| v.get("version")?.as_str().map(str::to_owned));
-                    r.probe_error = Some(
-                        "DLL detected; PDFium capabilities require a successful dynamic API load"
-                            .into(),
-                    );
+                    if id == EngineId::Pdfium {
+                        r.probe_error = Some(
+                            "DLL detected; PDFium capabilities require a successful dynamic API load"
+                                .into(),
+                        );
+                    }
                 } else if let Some(p) = cache.get(id.key()).filter(|p| {
                     &p.path == path
                         && p.bytes == meta.len()
@@ -212,13 +216,25 @@ fn details(id: EngineId) -> (&'static str, &'static str, &'static str, &'static 
             "MPL-2.0 / LGPL-3.0-or-later",
             "DOCX,DOC,ODT,RTF,PPTX,XLSX,PDF",
             "https://www.libreoffice.org/download/download-libreoffice/",
-            "Install from the official site: large MSI requires its own interactive installer. Convertine does not run it automatically.",
+            "Windows setup installs LibreOffice from the official MSI.",
         ),
         EngineId::Pandoc => (
             "GPL-2.0-or-later; external process only",
             "Markdown,DOCX,HTML,TXT",
             "https://pandoc.org/installing.html",
-            "Install from the official site. Convertine detects PATH; no automatic download.",
+            "Managed Windows build runs as a separate process.",
+        ),
+        EngineId::Libredwg => (
+            "GPL-3.0-or-later; external process only",
+            "DWG,DXF",
+            "https://github.com/LibreDWG/libredwg/releases",
+            "Managed Windows build reads DWG for CAD conversions.",
+        ),
+        EngineId::Heic => (
+            "BSD-3-Clause / LGPL / GPL (HEVC codecs)",
+            "HEIC,HEIF",
+            "https://pypi.org/project/pillow-heif/1.9.0/",
+            "The Windows setup can install the HEIC decoder into the image worker.",
         ),
     }
 }

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- DWG → PDF/DXF and DXF → PDF for 2D drawings.
+- Camera RAW, HEIC/HEIF, flattened PSD, AVIF, BMP and TGA photo conversion.
+- Missing Windows runtimes and conversion engines can be installed from setup.
+- Automatic release checks and signed Windows in-app updates.
+
 ## 0.1.0 — local Windows preview
 
 - Verified native image/JPEG XL/PDF conversion, bounded codec threads, EXIF orientation and metadata controls.

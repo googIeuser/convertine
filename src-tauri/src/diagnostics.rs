@@ -155,13 +155,6 @@ pub async fn log_read(state: State<'_, Backend>) -> std::result::Result<String, 
     .await
 }
 #[tauri::command]
-pub async fn update_check(state: State<'_, Backend>) -> std::result::Result<Release, String> {
-    blocking(state.engine_io.clone(), move || {
-        check_update().map_err(|e| e.to_string())
-    })
-    .await
-}
-#[tauri::command]
 pub fn release_open(url: String, app: tauri::AppHandle) -> std::result::Result<(), String> {
     if !url.starts_with("https://github.com/googIeuser/convertine/releases/tag/") {
         return Err("Unexpected release URL".into());

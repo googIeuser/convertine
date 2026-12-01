@@ -53,6 +53,13 @@ export default function DistributionSettings({ w, portable }: { w: Workspace; po
             onChange={(checked) => set('notifications', checked)}
           />
         </PreferenceRow>
+        <PreferenceRow title={t.autoUpdate} hint={t.autoUpdateHint}>
+          <PreferenceToggle
+            checked={p.auto_update ?? true}
+            aria-label={t.autoUpdate}
+            onChange={(checked) => set('auto_update', checked)}
+          />
+        </PreferenceRow>
       </section>
 
       <section className="preferences">

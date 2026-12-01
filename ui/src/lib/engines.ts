@@ -1,4 +1,5 @@
-export type EngineId = 'ffmpeg' | 'ffprobe' | 'pdfium' | 'libreoffice' | 'pandoc';
+export type EngineId =
+  'ffmpeg' | 'ffprobe' | 'pdfium' | 'libreoffice' | 'pandoc' | 'libredwg' | 'heic';
 export type EngineReport = {
   id: EngineId;
   name: string;

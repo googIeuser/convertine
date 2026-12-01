@@ -4,9 +4,9 @@ Includes Windows build/test packages conservatively; it does not imply every
 listed development package is shipped. No packages are downloaded by this step.
 """
 from pathlib import Path
-import json, re, shutil, tomllib, zipfile
+import json, os, re, shutil, tomllib, zipfile
 root=Path(__file__).resolve().parent.parent
-cache=Path.home()/'.cargo/registry/src'
+cache=Path(os.environ.get('CARGO_HOME', Path.home()/'.cargo'))/'registry/src'
 directory=root/'LICENSES';directory.mkdir(exist_ok=True)
 packages=set(re.findall(r'^\| ([\w-]+) v([^\s|]+)',(root/'DEPENDENCY_LICENSES.md').read_text(encoding='utf-8'),re.M))
 def notices(base):

@@ -29,6 +29,7 @@ mod publish;
 mod publish_io;
 mod queue;
 mod registry;
+pub mod specialty;
 pub mod staging;
 mod tiff_probe;
 mod webp;

@@ -182,26 +182,31 @@ fn convert_inner(
     if req.to.is_archive() || req.to == Format::Extract {
         return crate::archive::convert_request(req, cancel);
     }
-    if req.inputs.first().is_some_and(|p| {
-        crate::inspect(p).is_ok_and(|i| {
-            i.format.is_document()
-                || (i.format == Format::Xlsx && req.to == Format::Pdf)
-                || (i.format == Format::Pdf && req.to == Format::Docx)
-        })
+    let first = req
+        .inputs
+        .first()
+        .and_then(|p| detect::inspect_cancellable(p, cancel).ok());
+    if first.as_ref().is_some_and(|i| {
+        i.format.is_document()
+            || (i.format == Format::Xlsx && req.to == Format::Pdf)
+            || (i.format == Format::Pdf && req.to == Format::Docx)
     }) {
         return crate::documents::convert_request(req, cancel);
     }
     if req.to.is_data() {
         return crate::data::convert_request(req, cancel);
     }
+    if let Some(info) = &first
+        && (crate::specialty::photo_pair(info.format, req.to)
+            || crate::specialty::cad_pair(info.format, req.to))
+    {
+        let _lease = budget.acquire(workers, cancel)?;
+        return crate::specialty::convert(req, info.format, cancel);
+    }
     if req.options.pdf.action.is_some() {
         return crate::pdf::convert_native_progress(req, cancel, progress);
     }
-    if req
-        .inputs
-        .first()
-        .is_some_and(|p| detect::inspect(p).is_ok_and(|i| i.format == Format::Pdf))
-    {
+    if first.is_some_and(|i| i.format == Format::Pdf) {
         return if req.to == Format::Pdf {
             crate::pdf::convert_native_progress(req, cancel, progress)
         } else {

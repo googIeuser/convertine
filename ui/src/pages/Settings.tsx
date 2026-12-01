@@ -10,9 +10,12 @@ import PreferenceRow, { PreferenceToggle } from '../components/PreferenceRow';
 import { settingsDirty } from '../lib/preferences';
 import { colorRoles, seeds } from '../lib/theme';
 import type { Workspace } from '../hooks/useWorkspace';
+import { useUpdates, type Updates } from '../hooks/useUpdates';
 import { tr as t } from '../i18n';
 
-export default function Settings({ w }: { w: Workspace }) {
+export default function Settings({ w, updates }: { w: Workspace; updates?: Updates }) {
+  const localUpdates = useUpdates(false);
+  const { release, checking, installing, check, install } = updates ?? localUpdates;
   const [desktop, setDesktop] = useState({ explorer: false, shortcut: '', portable: false });
   const [shortcut, setShortcut] = useState('');
   const [showEngines, setShowEngines] = useState(w.enginesRequested);
@@ -27,11 +30,6 @@ export default function Settings({ w }: { w: Workspace }) {
   }, [w.enginesRequested]);
   const [includePaths, setIncludePaths] = useState(false);
   const [details, setDetails] = useState('');
-  const [release, setRelease] = useState<{
-    tag_name: string;
-    html_url: string;
-    update_available: boolean;
-  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
 
@@ -264,7 +262,17 @@ export default function Settings({ w }: { w: Workspace }) {
                   {t.upToDate}
                 </span>
               )}
-              {release?.update_available && (
+              {release?.update_available && release.installable && (
+                <button
+                  className="button primary"
+                  type="button"
+                  disabled={installing || saving || dirty || w.queue.activeCount > 0}
+                  onClick={() => void install().catch(w.fail)}
+                >
+                  {installing ? t.updateDownloading : t.installUpdate} {release.tag_name}
+                </button>
+              )}
+              {release?.update_available && !release.installable && (
                 <button
                   className="button"
                   type="button"
@@ -278,8 +286,8 @@ export default function Settings({ w }: { w: Workspace }) {
               <button
                 className="button"
                 type="button"
-                disabled={busy}
-                onClick={() => void run(async () => setRelease(await invoke('update_check')))}
+                disabled={checking || installing}
+                onClick={() => void check().catch(w.fail)}
               >
                 {t.checkUpdates}
               </button>

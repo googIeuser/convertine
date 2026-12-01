@@ -92,6 +92,11 @@ enum EngineCommand {
         #[arg(long)]
         accept_license: bool,
     },
+    /// Install the missing Windows setup engines in the current user's data folder.
+    InstallMissing {
+        #[arg(long)]
+        accept_license: bool,
+    },
 }
 #[derive(Args)]
 struct Tune {
@@ -211,6 +216,37 @@ fn run(cli: &Cli) -> Result<u8> {
             use convertine_core::external::{EngineId, EngineManager, manifest};
             let manager = EngineManager::new(EngineManager::default_root()?);
             let value = match action {
+                EngineCommand::InstallMissing { accept_license } => {
+                    if !accept_license {
+                        return Err(Error::Usage(
+                            "Engine licenses must be accepted in setup".into(),
+                        ));
+                    }
+                    let mut failures = Vec::new();
+                    for id in [
+                        EngineId::Libredwg,
+                        EngineId::Heic,
+                        EngineId::Pdfium,
+                        EngineId::Ffmpeg,
+                        EngineId::Pandoc,
+                    ] {
+                        let present = if id == EngineId::Ffmpeg {
+                            manager.resolve(id)?.is_some()
+                                && manager.resolve(EngineId::Ffprobe)?.is_some()
+                        } else {
+                            manager.resolve(id)?.is_some()
+                        };
+                        if !present
+                            && let Err(error) = manager.install(id, true, &CANCELLED, &|_, _| {})
+                        {
+                            failures.push(format!("{}: {error}", id.name()));
+                        }
+                    }
+                    if !failures.is_empty() {
+                        return Err(Error::Input(failures.join("\n")));
+                    }
+                    Ok(serde_json::json!({"success": true}))
+                }
                 EngineCommand::List => serde_json::to_value(manager.inventory(&CANCELLED)?),
                 EngineCommand::Info { engine } => {
                     serde_json::to_value(manifest(EngineId::parse(engine)?)?)

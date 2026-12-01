@@ -86,6 +86,19 @@ pub fn run_process(
     cancel: &AtomicBool,
     stdout_chunk: &(dyn Fn(&[u8]) + Sync),
 ) -> Result<ProcessOutput> {
+    let working_dir = spec
+        .program
+        .parent()
+        .ok_or_else(|| Error::Usage("Engine parent directory".into()))?;
+    run_process_in(spec, working_dir, cancel, stdout_chunk)
+}
+
+pub(crate) fn run_process_in(
+    spec: &ProcessSpec,
+    working_dir: &std::path::Path,
+    cancel: &AtomicBool,
+    stdout_chunk: &(dyn Fn(&[u8]) + Sync),
+) -> Result<ProcessOutput> {
     if cancel.load(Ordering::Acquire) {
         return Err(Error::Cancelled);
     }
@@ -97,12 +110,11 @@ pub fn run_process(
             "Engine executable must have an absolute path".into(),
         ));
     }
+    if !working_dir.is_absolute() {
+        return Err(Error::Usage("Engine parent directory".into()));
+    }
     let mut cmd = Command::new(&spec.program);
-    cmd.current_dir(
-        spec.program
-            .parent()
-            .ok_or_else(|| Error::Usage("Engine parent directory".into()))?,
-    );
+    cmd.current_dir(working_dir);
     cmd.args(&spec.args)
         .envs(spec.env.iter().cloned())
         .stdin(Stdio::null())

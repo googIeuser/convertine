@@ -1,7 +1,8 @@
-import { FileImage, FileText, FileAudio, Film, FolderArchive } from 'lucide-react';
+import { DraftingCompass, FileImage, FileText, FileAudio, Film, FolderArchive } from 'lucide-react';
 import { isMedia, isVideo } from '../lib/media';
-import type { Format } from '../model';
+import { isCad, type Format } from '../model';
 export default function CategoryIcon({ format, size = 21 }: { format: Format; size?: number }) {
+  if (isCad(format)) return <DraftingCompass size={size} />;
   const Icon = ['zip', 'sevenz', 'tar', 'tgz', 'txz', 'gz', 'extract', 'folder', 'frames'].includes(
     format,
   )

@@ -50,6 +50,36 @@ pub fn manifest(id: EngineId) -> Result<EngineInstallSpec> {
             license_url: "https://github.com/bblanchon/pdfium-binaries/blob/master/LICENSE",
             archive: "tgz",
         }),
+        EngineId::Libredwg => Ok(EngineInstallSpec {
+            id,
+            version: "0.15",
+            url: "https://github.com/LibreDWG/libredwg/releases/download/0.15/libredwg-0.15-win64.zip",
+            sha256: "d1470a554df855d6adc6423e6e6dc564ff1ac64506d552c34816ce6b454e23da",
+            bytes: 13193849,
+            license: "GPL-3.0-or-later; separate process",
+            license_url: "https://github.com/LibreDWG/libredwg/releases/tag/0.15",
+            archive: "zip",
+        }),
+        EngineId::Pandoc => Ok(EngineInstallSpec {
+            id,
+            version: "3.14",
+            url: "https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-windows-x86_64.zip",
+            sha256: "0144b96e8c7b023fd382ec5ef5bdc475e873f1019d6fa72502492df2c9a94a3b",
+            bytes: 43614099,
+            license: "GPL-2.0-or-later; separate process",
+            license_url: "https://github.com/jgm/pandoc/releases/tag/3.14",
+            archive: "zip",
+        }),
+        EngineId::Heic => Ok(EngineInstallSpec {
+            id,
+            version: "1.9.0",
+            url: "https://files.pythonhosted.org/packages/ac/3b/617a2479e8d0b834efebefb63f153b144c9d44424c78e99642522f9ef28f/pillow_heif-1.9.0-cp313-cp313-win_amd64.whl",
+            sha256: "82ac7e36788841a933b63ce5621d6cb20631b3e6d82df8a7f934f5271f3a1610",
+            bytes: 6633917,
+            license: "BSD-3-Clause / LGPL / GPL (HEVC codecs); separate image worker",
+            license_url: "https://pypi.org/project/pillow-heif/1.9.0/",
+            archive: "zip",
+        }),
         _ => Err(Error::Unsupported(
             "Managed installer unavailable; install from the official site (FFprobe comes with FFmpeg)".into(),
         )),
@@ -133,7 +163,11 @@ impl EngineManager {
         let mut download = tempfile::tempfile_in(stage.path())?;
         let client = reqwest::Client::builder()
             .https_only(true)
-            .user_agent("Convertine/0.1 engine-installer")
+            .user_agent(concat!(
+                "Convertine/",
+                env!("CARGO_PKG_VERSION"),
+                " engine-installer"
+            ))
             .connect_timeout(Duration::from_secs(15))
             .timeout(Duration::from_secs(600))
             .build()
@@ -194,10 +228,13 @@ impl EngineManager {
         } else {
             unpack_tgz(&mut download, &extracted, cancel)?;
         }
-        let executable = if id == EngineId::Ffmpeg {
-            "ffmpeg.exe"
-        } else {
-            "pdfium.dll"
+        let executable = match id {
+            EngineId::Ffmpeg => "ffmpeg.exe",
+            EngineId::Pdfium => "pdfium.dll",
+            EngineId::Libredwg => "dwg2dxf.exe",
+            EngineId::Pandoc => "pandoc.exe",
+            EngineId::Heic => "_pillow_heif.cp313-win_amd64.pyd",
+            _ => unreachable!("unsupported managed engine"),
         };
         let candidates = walkdir::WalkDir::new(&extracted)
             .follow_links(false)
@@ -214,22 +251,29 @@ impl EngineManager {
         let bin = path
             .parent()
             .ok_or_else(|| Error::Verification("Engine directory".into()))?;
-        if bin.file_name() != Some(std::ffi::OsStr::new("bin")) {
-            return Err(Error::Verification(
-                "Unexpected engine archive layout".into(),
-            ));
-        }
-        let content = bin
-            .parent()
-            .ok_or_else(|| Error::Verification("Engine content directory".into()))?;
-        if id == EngineId::Ffmpeg {
-            for name in ["ffmpeg.exe", "ffprobe.exe"] {
-                let mut process = ProcessSpec::new(fs::canonicalize(bin.join(name))?);
-                process.args.push("-version".into());
-                process.timeout = Duration::from_secs(10);
-                process.output_limit = 65536;
-                run_process(&process, cancel, &|_| {})?;
+        let content = match id {
+            EngineId::Ffmpeg | EngineId::Pdfium => {
+                if !bin.ends_with("bin") {
+                    return Err(Error::Verification(
+                        "Unexpected engine archive layout".into(),
+                    ));
+                }
+                bin.parent()
+                    .ok_or_else(|| Error::Verification("Engine content directory".into()))?
             }
+            _ => bin,
+        };
+        let commands: &[(&str, &str)] = match id {
+            EngineId::Ffmpeg => &[("ffmpeg.exe", "-version"), ("ffprobe.exe", "-version")],
+            EngineId::Libredwg | EngineId::Pandoc => &[(executable, "--version")],
+            _ => &[],
+        };
+        for &(name, version_flag) in commands {
+            let mut process = ProcessSpec::new(fs::canonicalize(bin.join(name))?);
+            process.args.push(version_flag.into());
+            process.timeout = Duration::from_secs(45);
+            process.output_limit = 65536;
+            run_process(&process, cancel, &|_| {})?;
         }
         fs::write(
             content.join("receipt.json"),
@@ -287,7 +331,7 @@ mod tests {
             )
             .is_ok()
         );
-        assert!(manifest(EngineId::Pandoc).is_err());
+        assert!(manifest(EngineId::Libreoffice).is_err());
     }
 
     #[test]

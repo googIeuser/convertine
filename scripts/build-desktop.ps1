@@ -1,4 +1,4 @@
-param([switch]$DebugBuild,[switch]$NoBundle,[switch]$GuiSmoke)
+param([switch]$DebugBuild,[switch]$NoBundle,[switch]$GuiSmoke,[switch]$SignedUpdates)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
 Push-Location $root
@@ -11,6 +11,8 @@ try {
         if ($LASTEXITCODE) { throw 'CLI build failed' }
     }
     if (-not $NoBundle) {
+        python -X utf8 scripts/package_specialty.py
+        if ($LASTEXITCODE) { throw 'Photo/CAD runtime build failed' }
         python -X utf8 scripts/licenses.py
         if ($LASTEXITCODE) { throw 'License inventory failed' }
         python -X utf8 scripts/collect_notices.py
@@ -21,13 +23,29 @@ try {
         $extraConfig=Join-Path $root '.deps/bundle-extra.json'
         $extra=@{bundle=@{resources=@{
             '../target/release/convertine.exe'='cli/convertine.exe'
+            '../.deps/specialty/'='specialty/'
+            '../scripts/setup-prerequisites.ps1'='setup-prerequisites.ps1'
             '../README.md'='README.md'
             '../README.tr.md'='README.tr.md'
             '../DEPENDENCY_LICENSES.md'='DEPENDENCY_LICENSES.md'
-        }}} | ConvertTo-Json -Depth 8
+        }}}
+        if ($SignedUpdates) {
+            if ($DebugBuild -or !$env:CONVERTINE_UPDATER_PUBLIC_KEY -or !$env:TAURI_SIGNING_PRIVATE_KEY) {
+                throw 'Signed release requires the updater public and private keys and a release build'
+            }
+            $extra.bundle.createUpdaterArtifacts=$true
+            $extra.plugins=@{updater=@{
+                pubkey=$env:CONVERTINE_UPDATER_PUBLIC_KEY
+                requireSignedVersion=$true
+                endpoints=@('https://github.com/googIeuser/convertine/releases/latest/download/latest.json')
+                windows=@{installMode='passive'}
+            }}
+        }
+        $extra=$extra | ConvertTo-Json -Depth 8
         [System.IO.File]::WriteAllText($extraConfig,$extra,[System.Text.UTF8Encoding]::new($false))
         $buildArguments+=@('--config',$extraConfig)
     }
+    elseif ($SignedUpdates) { throw 'Signed updates require an installer bundle' }
     if ($DebugBuild) { $buildArguments+='--debug' }
     if ($NoBundle) { $buildArguments+='--no-bundle' }
     if ($DebugBuild) { cargo @buildArguments }

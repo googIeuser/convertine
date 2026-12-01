@@ -130,12 +130,14 @@ const displayAllowlist: Record<string, string> = {
   'https://github.com/bblanchon/pdfium-binaries': 'Upstream official URL.',
   'https://www.libreoffice.org/download/download-libreoffice/': 'Upstream official URL.',
   'https://pandoc.org/installing.html': 'Upstream official URL.',
+  'https://github.com/LibreDWG/libredwg/releases': 'Upstream official URL.',
+  'https://pypi.org/project/pillow-heif/1.9.0/': 'Upstream official distribution URL.',
+  'DWG,DXF': 'File format identifiers, not prose.',
+  'HEIC,HEIF': 'File format identifiers, not prose.',
   'Transparency is flattened onto white; lossy':
     'Registry catalog note: UI does not render catalog.presets reasons; approved i18n copy is used instead.',
   'Pixel lossless; file size may increase':
     'Registry catalog note: UI does not render catalog.presets reasons; approved i18n copy is used instead.',
   '8 bit; quality or lossless mode':
-    'Registry catalog note: UI does not render catalog.presets reasons; approved i18n copy is used instead.',
-  'AVIF encoder is not implemented':
     'Registry catalog note: UI does not render catalog.presets reasons; approved i18n copy is used instead.',
 };

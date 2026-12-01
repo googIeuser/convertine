@@ -72,12 +72,12 @@ mod tests {
     }
 
     #[test]
-    fn installer_does_not_download_webview2_implicitly() {
+    fn installer_embeds_webview2_bootstrapper() {
         let config: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         assert_eq!(
             config["bundle"]["windows"]["webviewInstallMode"]["type"],
-            "skip"
+            "embedBootstrapper"
         );
     }
 }

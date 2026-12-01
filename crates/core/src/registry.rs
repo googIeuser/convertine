@@ -55,6 +55,14 @@ pub enum Format {
     Aiff,
     Wma,
     Frames,
+    Dwg,
+    Dxf,
+    Raw,
+    Psd,
+    Heic,
+    Avif,
+    Bmp,
+    Tga,
 }
 impl Format {
     pub const MEDIA: [Self; 21] = [
@@ -139,6 +147,14 @@ impl Format {
     }
     pub fn extension(self) -> &'static str {
         match self {
+            Self::Dwg => "dwg",
+            Self::Dxf => "dxf",
+            Self::Raw => "raw",
+            Self::Psd => "psd",
+            Self::Heic => "heic",
+            Self::Avif => "avif",
+            Self::Bmp => "bmp",
+            Self::Tga => "tga",
             Self::Png => "png",
             Self::Jpeg => "jpg",
             Self::Webp => "webp",
@@ -193,6 +209,15 @@ impl Format {
     }
     pub fn parse(s: &str) -> Result<Self> {
         match s.to_ascii_lowercase().as_str() {
+            "dwg" => Ok(Self::Dwg),
+            "dxf" => Ok(Self::Dxf),
+            "raw" | "dng" | "cr2" | "cr3" | "nef" | "nrw" | "arw" | "raf" | "orf" | "rw2"
+            | "pef" | "srw" => Ok(Self::Raw),
+            "psd" => Ok(Self::Psd),
+            "heic" | "heif" => Ok(Self::Heic),
+            "avif" => Ok(Self::Avif),
+            "bmp" => Ok(Self::Bmp),
+            "tga" => Ok(Self::Tga),
             "png" => Ok(Self::Png),
             "jpg" | "jpeg" => Ok(Self::Jpeg),
             "webp" => Ok(Self::Webp),
@@ -291,6 +316,11 @@ pub struct Preset {
     pub reason: &'static str,
 }
 pub fn presets() -> Vec<Preset> {
+    let avif = crate::external::EngineManager::default_root()
+        .ok()
+        .is_some_and(|root| {
+            crate::specialty::available(&crate::external::EngineManager::new(root))
+        });
     vec![
         Preset {
             id: "photos-jpeg",
@@ -317,8 +347,12 @@ pub fn presets() -> Vec<Preset> {
             id: "photos-avif",
             name: "AVIF",
             target: "avif",
-            available: false,
-            reason: "AVIF encoder is not implemented",
+            available: avif,
+            reason: if avif {
+                "8-bit AVIF; quality setting controls compression"
+            } else {
+                "Photo runtime is missing"
+            },
         },
     ]
 }
@@ -601,6 +635,7 @@ impl Registry {
             }
             for c in self.capabilities.iter().filter(|c| {
                 c.source == at
+                    && !matches!(c.engine_id, "cad" | "specialty_photo")
                     && !seen.contains(&c.target)
                     && (c.output_shape == OutputShape::File || c.target == target)
             }) {

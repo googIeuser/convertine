@@ -143,3 +143,11 @@ The following unmodified MPL-2.0 packages are included through the locked depend
 The existing selectors 0.38.0 source archive remains under `LICENSES/sources/`. License/source availability applies to the MPL-covered files, without changing Convertine's MIT OR Apache-2.0 licensing.
 
 The NSIS template under `LICENSES/tauri-bundler/` is adapted from the official Tauri CLI 2.12.4 template, MIT OR Apache-2.0: https://github.com/tauri-apps/tauri/blob/tauri-cli-v2.12.4/crates/tauri-bundler/src/bundle/windows/nsis/installer.nsi . The sole template adaptation moves the custom-hook include after Welcome/License; original upstream license texts accompany it. A developer's installed 7-Zip-compatible CLI is used only to inspect NSIS packages offline for the release privacy gate; it is not shipped with Convertine.
+
+## 0.2 photo, CAD and update dependencies
+
+The local worker ships with the official [CPython 3.13.17 Windows embeddable distribution](https://www.python.org/ftp/python/3.13.17/) and pinned Windows wheels from PyPI. The runtime keeps the Python license and the wheels' bundled notices and metadata. Exact wheel versions and digests are recorded in `scripts/specialty-requirements.txt`. Main packages are Pillow (MIT-CMU), ezdxf (MIT), Matplotlib (PSF-based), NumPy (BSD-3-Clause), and rawpy (MIT) with LibRaw 0.22.2 (LGPL-2.1-or-later or CDDL-1.0). Corresponding source and build files are available through the [rawpy release](https://github.com/letmaik/rawpy/tree/v0.28.0) and [LibRaw release](https://github.com/LibRaw/LibRaw/tree/0.22.2).
+
+[LibreDWG](https://github.com/LibreDWG/libredwg/releases/tag/0.15) (GPL-3.0-or-later) and [pillow-heif](https://pypi.org/project/pillow-heif/1.9.0/) (BSD-3-Clause, with LGPL/GPL HEVC dependencies) are downloaded separately from upstream with pinned hashes. The CAD and photo adapters execute as child processes.
+
+The Windows installer provisions WebView2 through Tauri and retrieves the Microsoft Visual C++ runtime from Microsoft's download server if needed. Setup downloads and verifies the official LibreOffice MSI before running it separately. The update client uses [tauri-plugin-updater](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/updater) (MIT OR Apache-2.0) and verifies the signature and its bound version before launching an installer.

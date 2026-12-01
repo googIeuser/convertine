@@ -273,7 +273,6 @@ export default function Presets({ w }: { w: Workspace }) {
             </label>
           </>
         )}
-        <p>{t.avifUnavailable}</p>
       </section>
     </>
   );

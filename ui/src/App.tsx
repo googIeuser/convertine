@@ -4,6 +4,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import Quick from './pages/Quick';
 import { Upload, X } from 'lucide-react';
 import { useWorkspace } from './hooks/useWorkspace';
+import { useUpdates } from './hooks/useUpdates';
 import { tr as t, useLanguage } from './i18n';
 import Sidebar from './layout/Sidebar';
 import Automation from './pages/Automation';
@@ -17,11 +18,21 @@ export default function App() {
   useFocusVisibility();
   const w = useWorkspace();
   const { page, error, setError, drag } = w;
-  if (getCurrentWindow().label === 'quick') return <Quick w={w} />;
+  const quick = getCurrentWindow().label === 'quick';
+  const updates = useUpdates(!quick && !import.meta.env.DEV && !!w.savedPreferences?.auto_update);
+  if (quick) return <Quick w={w} />;
   return (
     <div className="shell">
       <Sidebar page={page} setPage={w.setPage} activeCount={w.queue.activeCount} />
       <div className="main">
+        {page !== 6 && w.savedPreferences?.auto_update && updates.release?.update_available && (
+          <div className="notice" role="status">
+            {t.updateAvailable} {updates.release.tag_name}{' '}
+            <button type="button" className="button" onClick={() => w.setPage(6)}>
+              {t.updatesLabel}
+            </button>
+          </div>
+        )}
         {w.startupNotice && (
           <p className="notice" role="status">
             {t.preferencesRecovered}
@@ -50,7 +61,7 @@ export default function App() {
         <main>
           {page === 0 && <Home w={w} />} {page === 1 && <Convert w={w} />}{' '}
           {(page === 2 || page === 3) && <Jobs w={w} />} {page === 4 && <Presets w={w} />}{' '}
-          {page === 5 && <Automation w={w} />} {page === 6 && <Settings w={w} />}
+          {page === 5 && <Automation w={w} />} {page === 6 && <Settings w={w} updates={updates} />}
         </main>
       </div>
       {drag && (

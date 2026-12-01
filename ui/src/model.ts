@@ -1,6 +1,14 @@
 import { mediaDefaults, type MediaOptions, type MediaInfo } from './lib/media';
 export const DEFAULT_OUTPUT_DIR = 'Convertine Output';
 export type Format =
+  | 'dwg'
+  | 'dxf'
+  | 'raw'
+  | 'psd'
+  | 'heic'
+  | 'avif'
+  | 'bmp'
+  | 'tga'
   | 'docx'
   | 'doc'
   | 'odt'
@@ -51,6 +59,24 @@ export type Format =
   | 'aiff'
   | 'wma'
   | 'frames';
+
+export function isCad(format?: Format) {
+  return format === 'dwg' || format === 'dxf';
+}
+export function canMergePhotos(files: FileRow[]) {
+  return (
+    files.length > 0 &&
+    files.every((file) => ['png', 'jpeg', 'tiff'].includes(file.info?.format ?? ''))
+  );
+}
+
+export function isSpecialtyPhoto(source: Format | undefined, target: Format) {
+  return (
+    !!source &&
+    (['raw', 'psd', 'heic', 'avif', 'bmp', 'tga'].includes(source) ||
+      ['avif', 'bmp'].includes(target))
+  );
+}
 export type PdfOptions = {
   page_text?: string;
   action: 'merge' | 'split' | 'select' | 'rotate' | null;

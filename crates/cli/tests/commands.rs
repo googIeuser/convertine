@@ -46,7 +46,7 @@ fn exit_contract() {
     let mut c = Command::new(assert_cmd::cargo::cargo_bin!("convertine"));
     c.arg("convert")
         .arg(&p)
-        .args(["--to", "avif"])
+        .args(["--to", "not-a-format"])
         .assert()
         .code(3);
     let mut c = Command::new(assert_cmd::cargo::cargo_bin!("convertine"));

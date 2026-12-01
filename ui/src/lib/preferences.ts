@@ -6,6 +6,7 @@ export type Preferences = {
   startup: boolean;
   start_hidden: boolean;
   notifications: boolean;
+  auto_update?: boolean;
   jobs: number;
   cpu_percent: number;
   memory_mib: number;

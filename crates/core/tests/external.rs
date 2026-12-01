@@ -42,7 +42,14 @@ fn engine_inventory_is_on_demand_and_version_probes_are_cached() {
     let m = EngineManager::new(d.path().into());
     assert!(!d.path().join("probe-cache.json").exists());
     let reports = m.inventory(&AtomicBool::new(false)).unwrap();
-    assert_eq!(reports.len(), 5);
+    assert_eq!(reports.len(), 7);
+    for engine in [EngineId::Libredwg, EngineId::Heic] {
+        assert!(
+            reports
+                .iter()
+                .any(|r| r.id == engine && r.install_available)
+        );
+    }
     let ff = reports.iter().find(|r| r.id == EngineId::Ffmpeg).unwrap();
     if ff.path.is_some() {
         assert!(

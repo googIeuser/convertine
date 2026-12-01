@@ -10,6 +10,8 @@ pub enum EngineId {
     Pdfium,
     Libreoffice,
     Pandoc,
+    Libredwg,
+    Heic,
 }
 impl EngineId {
     pub fn key(self) -> &'static str {
@@ -19,6 +21,8 @@ impl EngineId {
             Self::Pdfium => "pdfium",
             Self::Libreoffice => "libreoffice",
             Self::Pandoc => "pandoc",
+            Self::Libredwg => "libredwg",
+            Self::Heic => "heic",
         }
     }
     pub fn name(self) -> &'static str {
@@ -28,6 +32,8 @@ impl EngineId {
             Self::Pdfium => "PDFium",
             Self::Libreoffice => "LibreOffice",
             Self::Pandoc => "Pandoc",
+            Self::Libredwg => "LibreDWG",
+            Self::Heic => "HEIC decoder",
         }
     }
     pub fn parse(s: &str) -> Result<Self> {
@@ -37,6 +43,8 @@ impl EngineId {
             "pdfium" => Ok(Self::Pdfium),
             "libreoffice" | "soffice" => Ok(Self::Libreoffice),
             "pandoc" => Ok(Self::Pandoc),
+            "libredwg" | "dwg2dxf" => Ok(Self::Libredwg),
+            "heic" | "heif" => Ok(Self::Heic),
             _ => Err(Error::Usage(format!("Unknown engine: {s}"))),
         }
     }
@@ -47,6 +55,8 @@ impl EngineId {
             Self::Pdfium => &["pdfium.dll"],
             Self::Libreoffice => &["soffice.com", "soffice.exe"],
             Self::Pandoc => &["pandoc.exe"],
+            Self::Libredwg => &["dwg2dxf.exe"],
+            Self::Heic => &["_pillow_heif.cp313-win_amd64.pyd"],
         }
     }
     fn directory(self) -> &'static str {
@@ -78,7 +88,7 @@ impl EngineManager {
         let base = self.root.join(id.directory());
         for dir in [base.join("bin"), base.join("program"), base]
             .iter()
-            .chain(paths.iter())
+            .chain(paths.iter().filter(|_| id != EngineId::Heic))
             .filter(|p| p.is_absolute())
         {
             for filename in id.filenames() {
