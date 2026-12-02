@@ -66,6 +66,9 @@ pub async fn engine_install(
         .operations
         .begin(operation_id.as_deref().unwrap_or("install"))
         .map_err(|e| e.to_string())?;
+    // Counted as pending work: closing the window must not exit mid-install
+    // and strand a half-written engine stage.
+    let _install = crate::lifecycle::Submission::new(&state.submitting);
     blocking(state.engine_io.clone(), move || {
         manager
             .install(

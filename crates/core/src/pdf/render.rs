@@ -174,9 +174,7 @@ pub fn convert_render_request(req: &Request, cancel: &AtomicBool) -> Result<Conv
         let dest = req.output_dir.join(req.output_name("txt")?);
         stage.publish(&dest, req.conflict, &req.inputs, cancel)?
     } else {
-        let stage = tempfile::Builder::new()
-            .prefix(".convertine-render-")
-            .tempdir_in(&req.output_dir)?;
+        let stage = staging::ScratchDir::new(&req.output_dir)?;
         let paths = render(
             &manager,
             input,

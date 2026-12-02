@@ -102,6 +102,7 @@ const turkish = {
   profileCreate: 'Profil oluştur',
   profileName: 'Profil adı',
   profileFilters: 'Kaynak türleri (virgülle: png,jpeg)',
+  profileUnknownFormats: 'Tanınmayan türler: ',
   profileNaming: 'Ad şablonu ({stem}, {format})',
   profileSettings:
     'Seçili dönüşüm ayarları, çıktı klasörü ve çakışma politikası kaydedilir. Önce Dönüştür ekranında ayarlayın.',
@@ -461,6 +462,7 @@ const english: typeof turkish = {
   profileCreate: 'Create profile',
   profileName: 'Profile name',
   profileFilters: 'Source types (comma-separated: png,jpeg)',
+  profileUnknownFormats: 'Unknown types: ',
   profileNaming: 'Name template ({stem}, {format})',
   profileSettings:
     'Current conversion settings, output folder and conflict policy are saved. Configure them in Convert first.',

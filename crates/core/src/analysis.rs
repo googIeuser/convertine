@@ -76,7 +76,8 @@ pub fn analyze(input: &Path, cancel: &AtomicBool) -> Result<Analysis> {
     ) {
         return Err(Error::Unsupported("Analysis needs a static image".into()));
     }
-    let _budget = crate::system_thread_budget().acquire(crate::logical_cores(), cancel)?;
+    // Interactive and single threaded on a 512 px sample: it must not queue
+    // behind conversions that hold the shared CPU budget.
     let bytes = crate::detect::read_limited(input)?;
     let image = crate::detect::decode(&bytes)?;
     let sample = image.thumbnail(512, 512).to_rgba8();

@@ -42,10 +42,15 @@ pub fn detect(path: &Path) -> Result<Option<Format>> {
     if b.starts_with(b"{\\rtf") {
         return Ok(Some(Format::Rtf));
     }
-    let text = match std::str::from_utf8(&b) {
-        Ok(text) => text,
-        Err(e) if e.error_len().is_none() => {
-            std::str::from_utf8(&b[..e.valid_up_to()]).map_err(err)?
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    let text: std::borrow::Cow<'_, str> = match std::str::from_utf8(&b) {
+        Ok(text) => text.into(),
+        Err(e) if e.error_len().is_none() => std::str::from_utf8(&b[..e.valid_up_to()])
+            .map_err(err)?
+            .into(),
+        // Plain .txt may be legacy ANSI; TXT→PDF decodes it strictly later.
+        Err(_) if ext.eq_ignore_ascii_case("txt") => {
+            encoding_rs::WINDOWS_1254.decode_without_bom_handling(&b).0
         }
         Err(_) => return Ok(None),
     };
@@ -56,7 +61,6 @@ pub fn detect(path: &Path) -> Result<Option<Format>> {
     if lower.starts_with("<!doctype html") || lower.starts_with("<html") {
         return Ok(Some(Format::Html));
     }
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     if ["md", "markdown", "txt"]
         .iter()
         .any(|s| ext.eq_ignore_ascii_case(s))

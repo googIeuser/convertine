@@ -9,6 +9,17 @@ use std::{
 fn err(e: impl ToString) -> Error {
     Error::Input(e.to_string())
 }
+/// RFC 1952 specifies ISO 8859-1 for FNAME, but many tools write UTF-8 bytes.
+/// Only the final path segment is kept; the caller validates the result.
+fn gzip_name(bytes: &[u8]) -> String {
+    let name = std::str::from_utf8(bytes)
+        .map(str::to_owned)
+        .unwrap_or_else(|_| bytes.iter().map(|&b| char::from(b)).collect());
+    name.rsplit(['/', '\\'])
+        .next()
+        .unwrap_or_default()
+        .to_owned()
+}
 pub fn detect(path: &Path) -> Result<Format> {
     let mut f = fs::File::open(path)?;
     let mut b = [0u8; 512];
@@ -200,12 +211,13 @@ pub(super) fn unpack(
         )?,
         Format::Gz => {
             let decoder = flate2::read::MultiGzDecoder::new(file);
+            // The stored name is only a hint: an unusable one falls back to
+            // the input stem instead of failing the whole extraction.
             let filename = decoder
                 .header()
                 .and_then(|h| h.filename())
-                .map(|b| std::str::from_utf8(b).map(str::to_owned))
-                .transpose()
-                .map_err(err)?
+                .map(gzip_name)
+                .filter(|n| super::safe_path(n).is_ok_and(|p| p.components().count() == 1))
                 .unwrap_or_else(|| {
                     input
                         .file_stem()

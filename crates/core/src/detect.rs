@@ -60,6 +60,7 @@ pub fn magic(b: &[u8]) -> Result<Format> {
 struct Header<'a, R> {
     r: &'a mut R,
     remaining: u64,
+    skip_remaining: u64,
 }
 impl<R: Read + Seek> Header<'_, R> {
     fn bytes(&mut self, n: usize) -> Result<Vec<u8>> {
@@ -82,7 +83,12 @@ impl<R: Read + Seek> Header<'_, R> {
         Ok(())
     }
     fn skip(&mut self, n: u64) -> Result<()> {
-        self.charge(n)?;
+        // Seeking past uninterpreted metadata costs no buffer space. Each
+        // chunk/marker still consumes read budget, and seeks are forward-only.
+        self.skip_remaining = self
+            .skip_remaining
+            .checked_sub(n)
+            .ok_or_else(|| Error::Limit("Input limit is 512 MiB".into()))?;
         self.r.seek(SeekFrom::Current(n as i64))?;
         Ok(())
     }
@@ -98,6 +104,7 @@ pub fn probe<R: Read + Seek>(r: &mut R, limits: &ResourceLimits) -> Result<Probe
     let mut h = Header {
         r,
         remaining: limits.header_bytes,
+        skip_remaining: MAX_BYTES,
     };
     let mut p = Probe {
         format,
@@ -152,11 +159,13 @@ pub fn probe<R: Read + Seek>(r: &mut R, limits: &ResourceLimits) -> Result<Probe
                     if p.bits != 8 {
                         return Err(Error::Unsupported("Non-8-bit JPEG".into()));
                     }
-                } else if marker == 0xe1 {
-                    let v = h.bytes(len - 2)?;
-                    if let Some(exif) = v.strip_prefix(b"Exif\0\0") {
+                } else if marker == 0xe1 && len >= 8 {
+                    if h.bytes(6)? == b"Exif\0\0" {
+                        let exif = h.bytes(len - 8)?;
                         p.orientation =
-                            Orientation::from_exif_chunk(exif).map_or(1, Orientation::to_exif);
+                            Orientation::from_exif_chunk(&exif).map_or(1, Orientation::to_exif);
+                    } else {
+                        h.skip((len - 8) as u64)?;
                     }
                 } else {
                     h.skip((len - 2) as u64)?;

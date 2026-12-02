@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { tr as t } from '../i18n';
 import { defaults, type Format } from '../model';
-import { profileAvailable, profileDraft, type Profile } from '../lib/profiles';
+import { parseFilters, profileAvailable, profileDraft, type Profile } from '../lib/profiles';
 import type { Workspace } from '../hooks/useWorkspace';
 import Dropdown from '../components/Dropdown';
 type ImportPreview = {
@@ -27,12 +27,13 @@ export default function Presets({ w }: { w: Workspace }) {
   useEffect(() => {
     void refresh();
   }, []);
+  // Typing goes through a local parser: half-typed or unknown names ("j", "PNG",
+  // "jpg") never reach the backend as invalid enum values.
+  const parsed = parseFilters(filters);
+  const formatsKey = parsed.formats.join(',');
   useEffect(() => {
     let alive = true;
-    const formats = filters
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const formats = formatsKey ? (formatsKey.split(',') as Format[]) : [];
     if (!formats.length) {
       setTargets([]);
       return;
@@ -53,7 +54,7 @@ export default function Presets({ w }: { w: Workspace }) {
     return () => {
       alive = false;
     };
-  }, [filters]);
+  }, [formatsKey]);
   const save = async () => {
     try {
       if (
@@ -61,16 +62,15 @@ export default function Presets({ w }: { w: Workspace }) {
         rows.some((p) => p.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase())
       )
         throw new Error(t.profileExists);
+      if (parsed.unknown.length)
+        throw new Error(t.profileUnknownFormats + parsed.unknown.join(', '));
       await invoke('profile_save', {
         editing: !!editing,
         profile: profileDraft(
           editing,
           {
             name,
-            filters: filters
-              .split(',')
-              .map((s) => s.trim())
-              .filter(Boolean) as Format[],
+            filters: parsed.formats,
             to,
             naming,
           },
@@ -111,6 +111,11 @@ export default function Presets({ w }: { w: Workspace }) {
           {t.profileFilters}
           <input value={filters} onChange={(e) => setFilters(e.target.value)} />
         </label>
+        {parsed.unknown.length > 0 && (
+          <p className="subtle" role="status">
+            {t.profileUnknownFormats + parsed.unknown.join(', ')}
+          </p>
+        )}
         <Dropdown
           label={t.target}
           value={to}
@@ -124,7 +129,7 @@ export default function Presets({ w }: { w: Workspace }) {
         <p className="subtle">{t.profileSettings}</p>
         <button
           className="button primary"
-          disabled={!name.trim() || !targets.includes(to)}
+          disabled={!name.trim() || !targets.includes(to) || parsed.unknown.length > 0}
           onClick={() => void save()}
         >
           {t.profileSave}

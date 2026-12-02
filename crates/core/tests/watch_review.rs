@@ -101,6 +101,42 @@ fn many_locked_files_do_not_starve_a_ready_file() {
     drop(handles);
 }
 #[test]
+fn restart_rescan_does_not_log_already_queued_files_as_duplicates() {
+    let s = setup();
+    for i in 0..3 {
+        image::DynamicImage::new_rgb8(3 + i, 3)
+            .save(s.folder.join(format!("p{i}.png")))
+            .unwrap();
+    }
+    let start = || {
+        automation::WatchRuntime::start(
+            s.store.clone(),
+            s.profiles.clone(),
+            s.q.clone(),
+            Duration::from_millis(50),
+        )
+        .unwrap()
+    };
+    let watch = start();
+    wait_for(|| s.q.list().unwrap().len() == 3);
+    drop(watch);
+    let before = s.store.activity(100).unwrap().len();
+    // A restart rescans the folder and revisits every unchanged file.
+    let watch = start();
+    std::thread::sleep(Duration::from_millis(1500));
+    drop(watch);
+    let activity = s.store.activity(100).unwrap();
+    assert_eq!(s.q.list().unwrap().len(), 3);
+    assert!(
+        activity
+            .iter()
+            .all(|a| !a.message.contains("duplicate of #")),
+        "{:?}",
+        activity.iter().map(|a| &a.message).collect::<Vec<_>>()
+    );
+    assert_eq!(activity.len(), before);
+}
+#[test]
 fn duplicate_skip_is_visible() {
     let s = setup();
     let a = s.folder.join("a.png");

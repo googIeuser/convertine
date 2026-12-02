@@ -480,11 +480,7 @@ pub fn convert_media(
         Some(staging::FileStage::new(&req.output_dir)?)
     };
     let dir = if frames {
-        Some(
-            tempfile::Builder::new()
-                .prefix(".convertine-frames-")
-                .tempdir_in(&req.output_dir)?,
-        )
+        Some(staging::ScratchDir::new(&req.output_dir)?)
     } else {
         None
     };
@@ -574,14 +570,16 @@ pub fn convert_media(
     if let Some(dir) = dir {
         let mut count = 0;
         let mut bytes = 0;
+        // ffmpeg autorotates by default, so portrait phone videos produce
+        // frames in display orientation rather than coded orientation.
+        let (expected_width, expected_height) = o.width.zip(o.height).unwrap_or_else(|| {
+            let (w, h) = info.video().map_or((None, None), |s| s.display_size());
+            (w.unwrap_or(0), h.unwrap_or(0))
+        });
         for e in fs::read_dir(dir.path())? {
             let e = e?;
             let image = crate::detect::inspect(&e.path())?;
-            if image.width
-                != o.width
-                    .or_else(|| info.video().and_then(|s| s.width))
-                    .unwrap_or(0)
-            {
+            if image.width != expected_width || image.height != expected_height {
                 return Err(Error::Verification("Frame dimensions".into()));
             }
             crate::detect::decode(&crate::detect::read_limited(&e.path())?)?;

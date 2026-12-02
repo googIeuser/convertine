@@ -34,6 +34,35 @@ fn turkish_text_pdf_embeds_font_and_extracts_exact_glyphs() {
     );
 }
 #[test]
+fn windows_1254_text_converts_to_pdf_with_exact_turkish_glyphs() {
+    let d = tempfile::tempdir().unwrap();
+    let text = "Iğdır'da çiçekçi Şükrü ışık açtı.\r\nİkinci satır: ÖĞÜŞÇ.";
+    // Notepad "ANSI" on Turkish Windows: not valid UTF-8.
+    let (bytes, _, unmappable) = encoding_rs::WINDOWS_1254.encode(text);
+    assert!(!unmappable && std::str::from_utf8(&bytes).is_err());
+    let input = d.path().join("ansi.txt");
+    fs::write(&input, &bytes).unwrap();
+    let result = convert(
+        &Request {
+            inputs: vec![input],
+            to: Format::Pdf,
+            output_dir: d.path().join("out"),
+            options: Options::default(),
+            conflict: Conflict::Rename,
+        },
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    let pdf = lopdf::Document::load(result.output).unwrap();
+    assert_eq!(
+        pdf.extract_text(&[1])
+            .unwrap()
+            .split_whitespace()
+            .collect::<String>(),
+        text.split_whitespace().collect::<String>()
+    );
+}
+#[test]
 fn document_argv_isolated_profiles_and_literal_unicode_paths() {
     let d = tempfile::tempdir().unwrap();
     let input = d.path().join("-çalışma & words.docx");

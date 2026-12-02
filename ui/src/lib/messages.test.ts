@@ -66,6 +66,13 @@ it('translates nested result notices, watch skips and engine prose while preserv
   ).toBe(
     'Arşiv yeniden açıldı; yeniden paketlemede içerik SHA-256 ile doğrulandı. Zaman damgaları ve izinler korunmaz. Atlanan bağlantılar/özel dosyalar: Atlanan bağlantı/özel öğe: Width. Kayıpsız dönüşüm her zaman daha küçük dosya üretmez.',
   );
+  expect(
+    localizeMessage(
+      'Archive reopened; SHA-256 content verified on repack. Timestamps/modes are not preserved. Lossless conversion does not always make a file smaller.',
+    ),
+  ).toBe(
+    'Arşiv yeniden açıldı. Yeniden paketlenen içerik SHA-256 ile doğrulandı. Zaman damgaları ve izinler korunmaz. Kayıpsız dönüşüm her zaman daha küçük dosya üretmez.',
+  );
   expect(localizeMessage('GPL-3.0-or-later (external process; not bundled)')).toBe(
     'GPL-3.0-or-later (ayrı işlem; uygulamaya dahil değil)',
   );
@@ -79,6 +86,13 @@ it('translates nested result notices, watch skips and engine prose while preserv
 
 it('translates complete interpolated data and media results without changing their values', () => {
   setLanguage('tr');
+  expect(
+    localizeMessage(
+      'Output parsed and verified. Decimal numbers were rewritten as double-precision floats (1.50 → 1.5). Numeric values were verified equal. Lossless conversion does not always make a file smaller.',
+    ),
+  ).toBe(
+    'Çıktı ayrıştırıldı ve doğrulandı. Ondalık sayılar çift duyarlıklı biçimde yeniden yazıldı (1.50 → 1.5). Sayısal değerlerin eşit olduğu doğrulandı. Kayıpsız dönüşüm her zaman daha küçük dosya üretmez.',
+  );
   expect(
     localizeMessage(
       'Output parsed and verified. CSV stores strings; missing/null become empty, nested strategies change structure; types are not recoverable. Lossless conversion does not always make a file smaller.',

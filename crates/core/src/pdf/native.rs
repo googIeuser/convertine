@@ -289,9 +289,7 @@ pub fn run_progress(
             .filter(|p| !p.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
         fs::create_dir_all(parent)?;
-        let stage = tempfile::Builder::new()
-            .prefix(".convertine-pdf-")
-            .tempdir_in(parent)?;
+        let stage = staging::ScratchDir::new(parent)?;
         for (index, page) in pages.iter().enumerate() {
             let (doc, count) = compose(&docs, &[*page], None, cancel)?;
             save(

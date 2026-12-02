@@ -121,7 +121,6 @@ Windows dependency graph (including build/test tools), resolved directly by Carg
 | embed-resource v3.0.12 | MIT |
 | encoding_rs v0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
 | encoding_rs v0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
-| encoding_rs_io v0.1.8 | MIT OR Apache-2.0 |
 | equivalent v1.0.3 | Apache-2.0 OR MIT |
 | erased-serde v0.4.11 | MIT OR Apache-2.0 |
 | fallible-iterator v0.3.0 | MIT/Apache-2.0 |
@@ -666,7 +665,6 @@ Windows dependency graph (including build/test tools), resolved directly by Carg
 | embed-resource | 3.0.12 | MIT |
 | embed_plist | 1.2.2 | Source not downloaded (target-specific/optional); inspect before distribution |
 | encoding_rs | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
-| encoding_rs_io | 0.1.8 | MIT OR Apache-2.0 |
 | endi | 1.1.1 | Source not downloaded (target-specific/optional); inspect before distribution |
 | enumflags2 | 0.7.12 | Source not downloaded (target-specific/optional); inspect before distribution |
 | enumflags2_derive | 0.7.12 | Source not downloaded (target-specific/optional); inspect before distribution |

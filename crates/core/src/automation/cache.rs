@@ -26,14 +26,22 @@ impl AutomationStore {
     pub fn cached_hash(&self, path: &Path, version: &FileVersion) -> Result<Option<String>> {
         use rusqlite::OptionalExtension;
         let key = crate::file_version::path_key(path)?;
-        Ok(self
-            .db()?
+        let db = self.db()?;
+        let hash: Option<String> = db
             .query_row(
                 "SELECT hash FROM hash_cache WHERE path=?1 AND version=?2",
                 params![key, version.key()],
                 |r| r.get(0),
             )
-            .optional()?)
+            .optional()?;
+        if hash.is_some() {
+            // Pruning keeps the most recently used entries, so a hit refreshes it.
+            db.execute(
+                "UPDATE hash_cache SET used=unixepoch() WHERE path=?1",
+                params![key],
+            )?;
+        }
+        Ok(hash)
     }
     pub fn cache_hash(&self, path: &Path, version: &FileVersion, hash: &str) -> Result<()> {
         let db = self.db()?;

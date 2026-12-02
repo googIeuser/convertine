@@ -337,6 +337,43 @@ fn gzip_extraction_preserves_header_name_or_archive_stem() {
     }
 }
 #[test]
+fn gzip_header_names_decode_latin1_and_fall_back_when_unsafe() {
+    let d = tempfile::tempdir().unwrap();
+    // RFC 1952 FNAME is ISO 8859-1: "çiçek.txt" is stored as E7 69 E7 65 6B.
+    for (index, (stored, expected)) in [
+        (&b"\xe7i\xe7ek.txt"[..], "çiçek.txt"),
+        ("çiçek.txt".as_bytes(), "çiçek.txt"),
+        (&b"../../evil.txt"[..], "evil.txt"),
+        (&b"CON"[..], "fallback"),
+        (&b"a:b.txt"[..], "fallback"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let p = d.path().join(format!("case{index}")).join("fallback.gz");
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        let mut w = flate2::GzBuilder::new().filename(stored).write(
+            fs::File::create(&p).unwrap(),
+            flate2::Compression::default(),
+        );
+        w.write_all(b"hello\n").unwrap();
+        w.finish().unwrap();
+        let out = archive::extract(
+            &p,
+            &p.parent().unwrap().join("out"),
+            Conflict::Rename,
+            &archive::ArchiveLimits::default(),
+            &AtomicBool::new(false),
+        )
+        .unwrap_or_else(|e| panic!("{stored:?}: {e}"));
+        assert_eq!(
+            fs::read(out.output.join(expected)).unwrap(),
+            b"hello\n",
+            "{stored:?}"
+        );
+    }
+}
+#[test]
 fn zip_based_office_document_to_gzip_is_a_single_file() {
     let d = tempfile::tempdir().unwrap();
     let p = d.path().join("doc.docx");

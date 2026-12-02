@@ -226,6 +226,48 @@ fn xml(text: &str, cancel: &AtomicBool) -> Result<Value> {
     Ok(Value::Object(root))
 }
 
+/// Compare decimal digits and powers of ten without rounding through f64.
+fn decimal_parts(number: &serde_json::Number) -> Option<(bool, String, i64)> {
+    let text = number.as_str();
+    let (mantissa, exponent) = text.split_once(['e', 'E']).unwrap_or((text, "0"));
+    let negative = mantissa.starts_with('-');
+    let unsigned = mantissa.trim_start_matches('-');
+    let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, ""));
+    let digits = format!("{whole}{fraction}");
+    let significant = digits.trim_start_matches('0');
+    if significant.is_empty() {
+        return Some((false, String::new(), 0));
+    }
+    let coefficient = significant.trim_end_matches('0');
+    let trailing = significant.len() - coefficient.len();
+    let power = exponent
+        .parse::<i64>()
+        .ok()?
+        .checked_sub(i64::try_from(fraction.len()).ok()?)?
+        .checked_add(i64::try_from(trailing).ok()?)?;
+    Some((negative, coefficient.to_owned(), power))
+}
+
+pub fn same_value(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(x), Value::Number(y)) => {
+            x == y
+                || decimal_parts(x)
+                    .zip(decimal_parts(y))
+                    .is_some_and(|(p, q)| p == q)
+        }
+        (Value::Array(x), Value::Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same_value(p, q))
+        }
+        (Value::Object(x), Value::Object(y)) => {
+            x.len() == y.len()
+                && x.iter()
+                    .all(|(k, v)| y.get(k).is_some_and(|w| same_value(v, w)))
+        }
+        _ => a == b,
+    }
+}
+
 /// YAML cannot retain arbitrary precision JSON integers as numeric scalars.
 /// Store the exact decimal digits as a quoted string and report the type loss.
 pub fn yaml_numbers(value: &mut Value) -> bool {

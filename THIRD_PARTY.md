@@ -108,7 +108,7 @@ Media adapters construct explicit argv for separate FFmpeg/FFprobe processes; GP
 | tauri-plugin-single-instance | 2.5.5 | MIT OR Apache-2.0 | Forward context selections to one desktop instance |
 | tauri-plugin-global-shortcut | 2.4.1 | MIT OR Apache-2.0 | Optional, off-by-default quick-panel shortcut |
 | global-hotkey / keyboard-types | 0.8.0 / 0.7.0 | MIT OR Apache-2.0 | Windows shortcut backend |
-| encoding_rs / encoding_rs_io | 0.8.44 / 0.1.8 | (Apache-2.0 OR MIT) AND BSD-3-Clause / MIT OR Apache-2.0 | Bounded streaming CSV fallback decoding |
+| encoding_rs | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause | CSV and TXT fallback decoding |
 
 Exact resolved versions/licenses (including Tokio cancellation support) are generated in DEPENDENCY_LICENSES.md. No extra executable/DLL is bundled for Phase 3. The global SSIM calculation and classic registry verb are implemented locally. Filee's IExplorerCommand C source was studied for architecture only; no source was ported, and no Filee visual design/branding is used. Its previously adapted engine pins and required MIT notice remain identified above.
 

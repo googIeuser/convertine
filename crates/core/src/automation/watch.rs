@@ -229,10 +229,16 @@ fn watch_loop(
             }
         }
         let now = Instant::now();
+        // Stability is sampled at a bounded rate rather than on every 50 ms
+        // tick, so large pending sets do not stat every file continuously.
+        let poll = (stable / 4).clamp(Duration::from_millis(50), Duration::from_millis(500));
         let mut removed = vec![];
         let ready = pending
             .iter_mut()
             .filter_map(|(p, state)| {
+                if now < state.next {
+                    return None;
+                }
                 let version = match FileVersion::read(p) {
                     Ok(Some(v)) => v,
                     Ok(None) => {
@@ -247,10 +253,15 @@ fn watch_loop(
                 if state.version != version {
                     state.version = version;
                     state.stable_since = now;
-                    state.next = now;
                     state.failures = 0;
                 }
-                (now >= state.next && state.stable_since.elapsed() >= stable).then(|| p.clone())
+                if state.stable_since.elapsed() >= stable {
+                    Some(p.clone())
+                } else {
+                    state.next =
+                        now + poll.min(stable.saturating_sub(state.stable_since.elapsed()));
+                    None
+                }
             })
             .take(100)
             .collect::<Vec<_>>();
@@ -274,7 +285,9 @@ fn watch_loop(
                         if let Some(p) = pending.get_mut(&path) {
                             p.failures = p.failures.saturating_add(1);
                             p.next = Instant::now() + backoff(p.failures);
-                            if p.failures == 3 || p.failures >= 6 {
+                            // Report when backoff starts and once when the delay
+                            // caps; a file locked for hours must not log every 30 s.
+                            if matches!(p.failures, 3 | 6) {
                                 let message = format!(
                                     "busy/readiness failure {}: {e}; {}",
                                     p.failures,
@@ -393,13 +406,18 @@ fn process(
     if let Some(id) = queue.enqueue_once(&key, &request)? {
         store.log(rule.id, path, "queued", Some(id))?;
     } else {
-        let id = queue.duplicate_job(&key)?.unwrap_or(0);
-        store.log(
-            rule.id,
-            path,
-            &format!("skip: duplicate of #{id}"),
-            Some(id),
-        )?;
+        let (id, source) = queue.duplicate_source(&key)?.unwrap_or((0, None));
+        // Rescans (startup, rule edits, watcher overflow) revisit files that
+        // were already queued. Only a different file with the same content is
+        // worth an activity entry; the same unchanged file is silently done.
+        if source.as_deref() != Some(crate::file_version::path_key(path)?.as_str()) {
+            store.log(
+                rule.id,
+                path,
+                &format!("skip: duplicate of #{id}"),
+                Some(id),
+            )?;
+        }
     }
     Ok(())
 }

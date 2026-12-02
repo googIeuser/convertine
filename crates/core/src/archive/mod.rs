@@ -49,9 +49,7 @@ pub fn extract(
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     fs::create_dir_all(parent)?;
-    let stage = tempfile::Builder::new()
-        .prefix(".convertine-extract-")
-        .tempdir_in(parent)?;
+    let stage = staging::ScratchDir::new(parent)?;
     let warnings = read::unpack(input, stage.path(), limits, cancel).map_err(|e| {
         if cancel.load(Ordering::Acquire) {
             Error::Cancelled
@@ -147,11 +145,18 @@ pub fn convert_request(req: &Request, cancel: &AtomicBool) -> Result<Conversion>
         output,
         skipped,
         lossless: false,
-        message: format!(
-            "Archive reopened; SHA-256 content verified on repack. Timestamps/modes are not preserved. Links/special files skipped: {}. {}",
-            warnings.join("; "),
-            crate::LOSSLESS_NOTICE
-        ),
+        message: if warnings.is_empty() {
+            format!(
+                "Archive reopened; SHA-256 content verified on repack. Timestamps/modes are not preserved. {}",
+                crate::LOSSLESS_NOTICE
+            )
+        } else {
+            format!(
+                "Archive reopened; SHA-256 content verified on repack. Timestamps/modes are not preserved. Links/special files skipped: {}. {}",
+                warnings.join("; "),
+                crate::LOSSLESS_NOTICE
+            )
+        },
     })
 }
 

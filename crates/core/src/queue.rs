@@ -291,17 +291,23 @@ impl Queue {
             .optional()?
             .flatten();
         let same = version.is_some() && version == saved;
-        if !same {
+        // Only an outdated stamp needs a write; ordinary inputs stay read-only.
+        if !same && saved.is_some() {
             db.execute("DELETE FROM job_outputs WHERE path=?1", [key])?;
         }
         Ok(same)
     }
     pub fn duplicate_job(&self, key: &str) -> Result<Option<i64>> {
+        Ok(self.duplicate_source(key)?.map(|(id, _)| id))
+    }
+    /// The job already holding an automation key and its first input's
+    /// identity, when that history row still exists.
+    pub fn duplicate_source(&self, key: &str) -> Result<Option<(i64, Option<String>)>> {
         Ok(lock(&self.db)?
             .query_row(
-                "SELECT job_id FROM automation_keys WHERE key=?1",
+                "SELECT k.job_id,(SELECT source_key FROM items WHERE job_id=k.job_id AND position=0) FROM automation_keys k WHERE k.key=?1",
                 [key],
-                |r| r.get(0),
+                |r| Ok((r.get(0)?, r.get(1)?)),
             )
             .optional()?)
     }
@@ -466,6 +472,67 @@ impl Queue {
         let Some((id, json, token)) = claim else {
             return Ok(false);
         };
+        // A panic inside a converter must neither leave the job 'running' with
+        // its cancellation token held until restart nor kill this worker thread.
+        let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.run_claimed(id, &json, &token, notify, external_cancel, worker_slots)
+        }));
+        let outcome = match run {
+            Ok(Ok(())) => return Ok(true),
+            Ok(Err(e)) => {
+                self.abandon(id, &e.to_string());
+                Err(e)
+            }
+            Err(payload) => {
+                let detail = payload
+                    .downcast_ref::<&str>()
+                    .map(|s| (*s).to_owned())
+                    .or_else(|| payload.downcast_ref::<String>().cloned())
+                    .unwrap_or_default();
+                tracing::error!(id, panic = %detail, "queue worker");
+                let error = Error::Io(std::io::Error::other("Conversion stopped unexpectedly"));
+                self.abandon(id, &error.to_string());
+                Ok(true)
+            }
+        };
+        notify();
+        outcome
+    }
+    /// Fails a claimed job that its worker could not finalize. Terminal states
+    /// already written by the worker are kept; poisoned locks are recovered.
+    fn abandon(&self, id: i64, error: &str) {
+        let db = self.db.lock().unwrap_or_else(|p| {
+            self.db.clear_poison();
+            p.into_inner()
+        });
+        if let Err(e) = db.execute(
+            "UPDATE jobs SET state='failed',error=?1,progress=0,updated_at=unixepoch() WHERE id=?2 AND state='running'",
+            params![error, id],
+        ) {
+            tracing::error!(error = %e, id, "queue worker");
+        }
+        let _ = db.execute(
+            "UPDATE items SET state='failed' WHERE job_id=?1 AND state='running'",
+            [id],
+        );
+        drop(db);
+        self.tokens
+            .lock()
+            .unwrap_or_else(|p| {
+                self.tokens.clear_poison();
+                p.into_inner()
+            })
+            .remove(&id);
+    }
+    fn run_claimed(
+        &self,
+        id: i64,
+        json: &str,
+        token: &Arc<AtomicBool>,
+        notify: &(dyn Fn() + Send + Sync),
+        external_cancel: Option<&AtomicBool>,
+        worker_slots: usize,
+    ) -> Result<()> {
         notify();
         let workers = {
             let db = lock(&self.db)?;
@@ -489,6 +556,13 @@ impl Queue {
                             params![crate::file_version::path_key(path)?, id, position as i64],
                         )?;
                     }
+                }
+                #[cfg(test)]
+                if r.inputs.iter().any(|p| {
+                    p.file_name()
+                        .is_some_and(|n| n == "convertine-injected-panic.txt")
+                }) {
+                    panic!("injected converter panic");
                 }
                 if usage_store.is_some() {
                     source = r
@@ -552,7 +626,7 @@ impl Queue {
                 lock(&self.tokens)?.remove(&id);
                 drop(db);
                 notify();
-                return Ok(true);
+                return Ok(());
             }
             if let Err(error) = db.execute(
                 "UPDATE items SET state=?1 WHERE job_id=?2",
@@ -603,7 +677,7 @@ impl Queue {
             }
         }
         notify();
-        Ok(true)
+        Ok(())
     }
     pub fn drain(&self, jobs: usize) -> Result<()> {
         self.drain_with_cancel(jobs, &AtomicBool::new(false))
@@ -723,5 +797,43 @@ impl Runtime {
 impl Drop for Runtime {
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+#[cfg(test)]
+mod panic_tests {
+    use super::*;
+    #[test]
+    fn converter_panic_fails_the_job_and_keeps_the_worker_alive() {
+        let d = tempfile::tempdir().unwrap();
+        let q = Queue::open(&d.path().join("queue.db")).unwrap();
+        let bad = d.path().join("convertine-injected-panic.txt");
+        let good = d.path().join("data.json");
+        std::fs::write(&bad, "x").unwrap();
+        std::fs::write(&good, r#"{"a":1}"#).unwrap();
+        let request = |input: &Path| Request {
+            inputs: vec![input.into()],
+            to: crate::Format::Yaml,
+            options: Default::default(),
+            output_dir: d.path().join("out"),
+            conflict: crate::Conflict::Rename,
+        };
+        let first = q.enqueue(&request(&bad)).unwrap();
+        let second = q.enqueue(&request(&good)).unwrap();
+        // One worker: the second job only completes if the panic did not kill it.
+        q.drain(1).unwrap();
+        let jobs = q.list().unwrap();
+        let job = |id| jobs.iter().find(|j| j.id == id).unwrap();
+        assert_eq!(job(first).state, "failed");
+        assert!(
+            job(first)
+                .error
+                .as_deref()
+                .is_some_and(|e| e.contains("Conversion stopped unexpectedly"))
+        );
+        assert_eq!(job(second).state, "done");
+        assert!(lock(&q.tokens).unwrap().is_empty());
+        // The failed job can be retried instead of staying stuck in 'running'.
+        q.action(first, "retry").unwrap();
     }
 }

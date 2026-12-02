@@ -30,6 +30,10 @@ impl PreviewCache {
             return Err(Error::Usage("Preview cache budget".into()));
         }
         fs::create_dir_all(&root)?;
+        // Frames and staged thumbnails left behind by a crash are owned partials.
+        if let Err(error) = crate::publish::clean_stale_partials(&root, &|_| Ok(false)) {
+            tracing::warn!(%error, "partial recovery skipped");
+        }
         let cache = Self {
             root,
             max_bytes,
@@ -125,17 +129,17 @@ impl PreviewCache {
             }
             fs::remove_file(&target)?;
         }
-        let budget = crate::system_thread_budget();
-        let _lease = budget.acquire(budget.cores(), cancel)?;
+        // Previews are interactive and single threaded (ffmpeg -threads 1 and the
+        // default one codec thread). Waiting on the shared CPU budget here would
+        // block every preview until a running conversion released its cores.
         let image = if result.info.media.is_some() {
             if !result.info.format.is_video() {
                 result.reason = Some("No image frame for audio files".into());
                 return Ok(result);
             }
-            let temp = tempfile::Builder::new()
-                .prefix(".convertine-preview-")
-                .tempdir_in(&self.root)?;
-            let frame = temp.path().join("frame.png");
+            let temp = staging::ScratchDir::new(&self.root)?;
+            // ffmpeg receives a plain drive path, not the canonical \\?\ form.
+            let frame = crate::media::local_path(temp.path())?.join("frame.png");
             let mut spec = ProcessSpec::new(manager.require(EngineId::Ffmpeg)?);
             spec.timeout = Duration::from_secs(30);
             spec.watch = Some(OutputWatch {
@@ -177,7 +181,7 @@ impl PreviewCache {
             run_process(&spec, cancel, &|_| {})?;
             image::open(frame).map_err(|e| Error::Input(e.to_string()))?
         } else if result.info.format == Format::Pdf {
-            let temp = tempfile::tempdir_in(&self.root)?;
+            let temp = staging::ScratchDir::new(&self.root)?;
             let paths =
                 crate::pdf::render(manager, path, temp.path(), Format::Png, &[1], 72., cancel)?;
             image::open(

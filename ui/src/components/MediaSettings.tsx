@@ -47,6 +47,95 @@ export function useMediaPlan(
   }, [info, to, key]);
   return { plan, error };
 }
+type NumberKey =
+  | 'crf'
+  | 'bitrate_kbps'
+  | 'fps'
+  | 'frames_fps'
+  | 'width'
+  | 'height'
+  | 'audio_bitrate_kbps'
+  | 'sample_rate'
+  | 'channels';
+// Backend fields that are not Option<_>: an empty input keeps the last value.
+const REQUIRED = new Set<NumberKey>(['crf', 'audio_bitrate_kbps', 'frames_fps']);
+// Backend f64 fields; every other numeric field is an unsigned integer.
+const FRACTIONAL = new Set<NumberKey>(['fps', 'frames_fps']);
+/** Parses typed text: undefined means "not a usable value yet". */
+export function parseMediaNumber(
+  raw: string,
+  integer: boolean,
+  optional: boolean,
+): number | null | undefined {
+  if (raw.trim() === '') return optional ? null : undefined;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return undefined;
+  return integer ? Math.round(n) : n;
+}
+export function MediaNumber({
+  label,
+  value,
+  min,
+  max,
+  integer,
+  optional,
+  onChange,
+}: {
+  label: string;
+  value: number | null;
+  min: number;
+  max: number;
+  integer: boolean;
+  optional: boolean;
+  onChange: (value: number | null) => void;
+}) {
+  const [text, setText] = useState(value == null ? '' : String(value));
+  // Follow external changes (presets, reset) without clobbering an equivalent draft.
+  useEffect(() => {
+    setText((current) =>
+      parseMediaNumber(current, integer, optional) === value
+        ? current
+        : value == null
+          ? ''
+          : String(value),
+    );
+  }, [value, integer, optional]);
+  const commit = () => {
+    const parsed = parseMediaNumber(text, integer, optional);
+    const next =
+      parsed === undefined ? value : parsed === null ? null : Math.min(max, Math.max(min, parsed));
+    setText(next == null ? '' : String(next));
+    if (next !== value) onChange(next);
+  };
+  return (
+    <label className="media-option">
+      {label}
+      <input
+        className="number-input"
+        type="number"
+        min={min}
+        max={max}
+        step={integer ? 1 : 'any'}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          const parsed = parseMediaNumber(e.target.value, integer, optional);
+          if (
+            parsed !== undefined &&
+            parsed !== value &&
+            (parsed === null || (parsed >= min && parsed <= max))
+          ) {
+            onChange(parsed);
+          }
+        }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit();
+        }}
+      />
+    </label>
+  );
+}
 export default function MediaSettings({
   hardware = false,
   info,
@@ -78,32 +167,17 @@ export default function MediaSettings({
   }, []);
   const opt = <K extends keyof MediaOptions>(key: K, value: MediaOptions[K]) =>
     set({ ...options, [key]: value });
-  const number = (
-    key:
-      | 'crf'
-      | 'bitrate_kbps'
-      | 'fps'
-      | 'frames_fps'
-      | 'width'
-      | 'height'
-      | 'audio_bitrate_kbps'
-      | 'sample_rate'
-      | 'channels',
-    label: string,
-    min: number,
-    max: number,
-  ) => (
-    <label className="media-option" key={key}>
-      {label}
-      <input
-        className="number-input"
-        type="number"
-        min={min}
-        max={max}
-        value={options[key] ?? ''}
-        onChange={(e) => opt(key, e.target.value === '' ? null : Number(e.target.value))}
-      />
-    </label>
+  const number = (key: NumberKey, label: string, min: number, max: number) => (
+    <MediaNumber
+      key={key}
+      label={label}
+      value={options[key]}
+      min={min}
+      max={max}
+      integer={!FRACTIONAL.has(key)}
+      optional={!REQUIRED.has(key)}
+      onChange={(v) => set({ ...options, [key]: v })}
+    />
   );
   const videos = (catalog?.encoders ?? []).filter(
     (c) =>

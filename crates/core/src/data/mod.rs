@@ -25,6 +25,15 @@ pub struct DataOptions {
     pub nested: NestedStrategy,
     pub sheet: Option<String>,
 }
+/// Whole-file text decode with the same strict detection as CSV input:
+/// BOM, then UTF-8, then Windows-1254 (Turkish) or Windows-1252.
+pub(crate) fn read_text(path: &Path) -> Result<String> {
+    // TSV skips delimiter sniffing; only the encoding decision is used.
+    let (encoding, _) = csv_encoding(path, Format::Tsv)?;
+    let mut text = String::new();
+    encoding::StrictReader::new(fs::File::open(path)?, encoding).read_to_string(&mut text)?;
+    Ok(text)
+}
 pub(super) fn err(e: impl ToString) -> Error {
     Error::Input(e.to_string())
 }
@@ -169,7 +178,12 @@ pub fn convert_request(req: &Request, cancel: &AtomicBool) -> Result<Conversion>
             structured::save(&value, stage.path(), to)?;
             let reopened = structured::load(stage.path(), to, cancel)?;
             if value != reopened {
-                return Err(Error::Verification("Structured data equality".into()));
+                if to != Format::Toml || !structured::same_value(&value, &reopened) {
+                    return Err(Error::Verification("Structured data equality".into()));
+                }
+                // Same numeric values, different decimal spelling (TOML floats are f64).
+                lossless = false;
+                notice = "Decimal numbers were rewritten as double-precision floats (1.50 → 1.5). Numeric values were verified equal.".into();
             }
             if from == Format::Xml {
                 lossless = false;

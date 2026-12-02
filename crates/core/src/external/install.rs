@@ -146,6 +146,19 @@ impl EngineManager {
             .open(self.root.join("install.lock"))?;
         fs2::FileExt::try_lock_exclusive(&lock)
             .map_err(|_| Error::Usage("Another engine installation is running".into()))?;
+        // Only an install holding this lock creates stages, so any stage left
+        // now belongs to an interrupted install (crash or forced exit).
+        for entry in fs::read_dir(&self.root)?.flatten() {
+            if entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".engine-stage-")
+                && entry.file_type().is_ok_and(|t| t.is_dir())
+                && let Err(error) = fs::remove_dir_all(entry.path())
+            {
+                tracing::warn!(%error, "stale engine stage retained");
+            }
+        }
         let dest = self.root.join(id.key());
         if dest.exists() {
             return Err(Error::Usage(

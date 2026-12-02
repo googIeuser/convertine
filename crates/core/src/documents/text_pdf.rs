@@ -15,7 +15,8 @@ pub fn write(input: &Path, output: &Path, cancel: &AtomicBool) -> Result<()> {
     if fs::metadata(input)?.len() > 8 * 1024 * 1024 {
         return Err(Error::Limit("TXT input 8 MiB".into()));
     }
-    let text = fs::read_to_string(input)?
+    // Legacy ANSI (Windows-1254/1252) text files are common on Turkish Windows.
+    let text = crate::data::read_text(input)?
         .trim_start_matches('\u{feff}')
         .replace("\r\n", "\n")
         .replace('\r', "\n")

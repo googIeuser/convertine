@@ -66,10 +66,8 @@ impl Profile {
                 "File does not match profile filters".into(),
             ));
         }
-        let stem = input
-            .file_stem()
-            .ok_or_else(|| Error::Input("Input name".into()))?
-            .to_string_lossy();
+        let stem = crate::staging::input_stem(input)?;
+        let stem = stem.to_string_lossy();
         let mut options = self.options.clone();
         options.output_stem = Some(crate::staging::sanitize_output_stem(
             &self

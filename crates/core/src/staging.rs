@@ -65,6 +65,16 @@ impl ScratchDir {
     pub(crate) fn path(&self) -> &Path {
         self.dir.as_ref().map_or(Path::new(""), |d| d.path())
     }
+    /// Moves the workspace to its final user-visible location, then releases
+    /// the ownership marker. On failure the workspace is removed on drop.
+    fn rename_to(mut self, target: &Path) -> Result<()> {
+        fs::rename(self.path(), target)?;
+        // The directory now belongs to the user: never remove it on drop.
+        if let Some(dir) = self.dir.take() {
+            let _ = dir.keep();
+        }
+        Ok(())
+    }
 }
 impl Drop for ScratchDir {
     fn drop(&mut self) {
@@ -184,12 +194,12 @@ pub fn destination(dest: &Path, policy: Conflict, sources: &[PathBuf]) -> Result
             return Ok((target, true));
         }
         if (exists && policy == Conflict::Rename) || source {
-            let mut name = dest
-                .file_stem()
-                .ok_or_else(|| Error::Usage("Output name".into()))?
-                .to_os_string();
+            let (mut name, ext) = split_name(
+                dest.file_name()
+                    .ok_or_else(|| Error::Usage("Output name".into()))?,
+            );
             name.push(format!(" ({n})"));
-            if let Some(ext) = dest.extension() {
+            if let Some(ext) = ext {
                 name.push(".");
                 name.push(ext);
             }
@@ -200,17 +210,45 @@ pub fn destination(dest: &Path, policy: Conflict, sources: &[PathBuf]) -> Result
         return Ok((target, false));
     }
 }
+/// Compressed TAR suffixes that form one extension (`photos.tar.gz`).
+const COMPOUND: &[&str] = &["gz", "xz", "bz2", "zst", "lz", "lzma", "z"];
+/// Splits a file name into stem and extension, keeping compound archive
+/// extensions together so `photos.tar.gz` yields `photos` + `tar.gz`.
+fn split_name(name: &std::ffi::OsStr) -> (OsString, Option<OsString>) {
+    let path = Path::new(name);
+    let stem = path.file_stem().unwrap_or_default();
+    let ext = path.extension();
+    if let (Some(ext), Some(inner)) = (ext, Path::new(stem).extension())
+        && inner.eq_ignore_ascii_case("tar")
+        && COMPOUND.iter().any(|c| ext.eq_ignore_ascii_case(c))
+    {
+        let mut compound = inner.to_os_string();
+        compound.push(".");
+        compound.push(ext);
+        let base = Path::new(stem).file_stem().unwrap_or_default();
+        return (base.to_os_string(), Some(compound));
+    }
+    (stem.to_os_string(), ext.map(std::ffi::OsStr::to_os_string))
+}
+/// Input stem used for output names; compound archive extensions are removed whole.
+pub fn input_stem(input: &Path) -> Result<OsString> {
+    let name = input
+        .file_name()
+        .ok_or_else(|| Error::Usage("Input name".into()))?;
+    let stem = split_name(name).0;
+    if stem.is_empty() {
+        return Err(Error::Usage("Input name".into()));
+    }
+    Ok(stem)
+}
 pub fn output_name(input: &Path, extension: &str) -> Result<OsString> {
-    let mut name = input
-        .file_stem()
-        .ok_or_else(|| Error::Usage("Input name".into()))?
-        .to_os_string();
+    let mut name = input_stem(input)?;
     name.push(".");
     name.push(extension);
     Ok(name)
 }
-pub fn publish_directory(
-    temp: tempfile::TempDir,
+pub(crate) fn publish_directory(
+    temp: ScratchDir,
     dest: &Path,
     policy: Conflict,
     sources: &[PathBuf],
@@ -232,7 +270,7 @@ pub fn publish_directory(
             "Overwriting folder outputs is unsupported; choose rename".into(),
         ));
     }
-    fs::rename(temp.path(), &target)?;
+    temp.rename_to(&target)?;
     Ok((target, false))
 }
 
@@ -285,6 +323,75 @@ pub fn sanitize_output_stem(input: &str) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folder_outputs_stage_in_recoverable_scratch_and_release_the_lease() {
+        let root = tempfile::tempdir().unwrap();
+        let scratch = ScratchDir::new(root.path()).unwrap();
+        let name = scratch
+            .path()
+            .file_name()
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_owned();
+        // The exact layout crash recovery owns: prefix, 6 characters, .partial.
+        let middle = name
+            .strip_prefix(crate::TEMP_PREFIX)
+            .and_then(|s| s.strip_suffix(".partial"))
+            .unwrap();
+        assert_eq!(middle.len(), 6, "{name}");
+        let lease = scratch.path().with_extension("lease");
+        let competing = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&lease)
+            .unwrap();
+        assert!(fs2::FileExt::try_lock_exclusive(&competing).is_err());
+        drop(competing);
+        fs::write(scratch.path().join("page-0001.pdf"), b"x").unwrap();
+        let (target, skipped) = publish_directory(
+            scratch,
+            &root.path().join("pages"),
+            Conflict::Rename,
+            &[],
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        assert!(!skipped);
+        assert_eq!(fs::read(target.join("page-0001.pdf")).unwrap(), b"x");
+        assert!(!lease.exists());
+        let leftovers = fs::read_dir(root.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect::<Vec<_>>();
+        assert_eq!(leftovers, vec![std::ffi::OsString::from("pages")]);
+    }
+
+    #[test]
+    fn compound_archive_extensions_stay_whole_in_names_and_renames() {
+        for (input, ext, expected) in [
+            ("photos.tar.gz", "zip", "photos.zip"),
+            ("photos.TAR.XZ", "extracted", "photos.extracted"),
+            ("backup.tar.gz", "tar", "backup.tar"),
+            ("report.v2.png", "webp", "report.v2.webp"),
+            ("notes.tar", "zip", "notes.zip"),
+            ("data.gz", "zip", "data.zip"),
+        ] {
+            assert_eq!(output_name(Path::new(input), ext).unwrap(), expected);
+        }
+        let root = tempfile::tempdir().unwrap();
+        let dest = root.path().join("photos.tar.gz");
+        fs::write(&dest, b"a").unwrap();
+        fs::write(root.path().join("photos (1).tar.gz"), b"b").unwrap();
+        let (target, skipped) = destination(&dest, Conflict::Rename, &[]).unwrap();
+        assert!(!skipped);
+        assert_eq!(target.file_name().unwrap(), "photos (2).tar.gz");
+        let plain = root.path().join("clip.mp4");
+        fs::write(&plain, b"c").unwrap();
+        let (target, _) = destination(&plain, Conflict::Rename, &[]).unwrap();
+        assert_eq!(target.file_name().unwrap(), "clip (1).mp4");
+    }
 
     #[test]
     fn bare_output_name_publishes_in_current_directory() {

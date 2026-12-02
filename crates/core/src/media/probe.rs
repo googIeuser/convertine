@@ -29,6 +29,14 @@ pub struct Stream {
     pub nb_read_packets: Option<String>,
     pub bits_per_sample: Option<u32>,
     pub bits_per_raw_sample: Option<String>,
+    #[serde(default)]
+    pub side_data_list: Vec<SideData>,
+}
+/// Only the display-matrix rotation is retained from ffprobe stream side data.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct SideData {
+    pub side_data_type: Option<String>,
+    pub rotation: Option<f64>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Container {
@@ -48,6 +56,26 @@ pub struct MediaInfo {
 impl Stream {
     pub fn attached_picture(&self) -> bool {
         self.disposition.get("attached_pic") == Some(&1)
+    }
+    /// Display matrix rotation, falling back to the legacy rotation tag.
+    fn rotation(&self) -> f64 {
+        self.side_data_list
+            .iter()
+            .find_map(|d| d.rotation)
+            .or_else(|| self.tags.get("rotate").and_then(|r| r.trim().parse().ok()))
+            .filter(|d: &f64| d.is_finite())
+            .unwrap_or(0.0)
+            .rem_euclid(360.0)
+    }
+    /// Frame size after ffmpeg's default autorotation is applied.
+    pub fn display_size(&self) -> (Option<u32>, Option<u32>) {
+        // FFmpeg transposes near a quarter turn. Its general rotate filter
+        // keeps the coded dimensions when no output size is specified.
+        if (self.rotation() % 180.0 - 90.0).abs() < 1.0 {
+            (self.height, self.width)
+        } else {
+            (self.width, self.height)
+        }
     }
     pub fn duration_seconds(&self) -> Option<f64> {
         self.duration

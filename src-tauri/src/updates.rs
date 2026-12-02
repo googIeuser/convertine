@@ -91,6 +91,16 @@ pub async fn update_install(
         .update_download
         .try_lock()
         .map_err(|_| "Update already downloading")?;
+    // Refuse before spending a large download; checked again before install
+    // because work can be queued while the package downloads.
+    {
+        let queue = state.queue.clone();
+        let automations = state.automations.clone();
+        blocking(state.io.clone(), move || {
+            ready_to_install(&queue, &automations)
+        })
+        .await?;
+    }
     let mut update = signed_update(&app)
         .await?
         .filter(|update| format!("v{}", update.version) == version)
@@ -119,14 +129,20 @@ pub async fn update_install(
     let queue = state.queue.clone();
     let automations = state.automations.clone();
     blocking(state.io.clone(), move || {
-        if automations.any_enabled().map_err(|e| e.to_string())?
-            || queue.activity().map_err(|e| e.to_string())?.pending() > 0
-        {
-            return Err(
-                "Finish conversions and pause automations before installing an update".into(),
-            );
-        }
+        ready_to_install(&queue, &automations)?;
         update.install(bytes).map_err(|e| e.to_string())
     })
     .await
+}
+
+fn ready_to_install(
+    queue: &convertine_core::Queue,
+    automations: &convertine_core::automation::AutomationStore,
+) -> std::result::Result<(), String> {
+    if automations.any_enabled().map_err(|e| e.to_string())?
+        || queue.activity().map_err(|e| e.to_string())?.pending() > 0
+    {
+        return Err("Finish conversions and pause automations before installing an update".into());
+    }
+    Ok(())
 }

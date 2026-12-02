@@ -6,6 +6,7 @@ const lossless = 'Lossless conversion does not always make a file smaller.';
 const fixedLosslessTail = new Set([
   'Output parsed and verified. {notice} {}',
   'Archive reopened; SHA-256 content verified on repack. Timestamps/modes are not preserved. Links/special files skipped: {}. {}',
+  'Archive reopened; SHA-256 content verified on repack. Timestamps/modes are not preserved. {}',
 ]);
 const patterns = Object.entries(translations)
   .filter(([en, tr]) => en !== tr)
@@ -39,6 +40,7 @@ const patterns = Object.entries(translations)
 const nestedMessages = new Set([
   'Output parsed and verified. {notice} {}',
   'Archive reopened; SHA-256 content verified on repack. Timestamps/modes are not preserved. Links/special files skipped: {}. {}',
+  'Archive reopened; SHA-256 content verified on repack. Timestamps/modes are not preserved. {}',
   'skip: {reason}',
   'skip: unsupported format: {reason}',
   'busy/readiness failure {}: {e}; {}',

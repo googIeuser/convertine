@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Export frames from rotated videos and convert PNG/JPEG images with large metadata blocks.
+- Convert JSON decimals to numerically equivalent TOML values and report when their written form changes. Read Windows-1254/1252 TXT files for PDF conversion.
+- Preserve legacy GZIP filenames, handle compound archive extensions and omit empty skipped-entry notices.
+- Keep previews and analysis responsive during conversions. Recover failed queue workers and clean up temporary files left by interrupted work.
+- Improve watched-folder deduplication and locked-file retries.
+- Coordinate updater and engine installation with active work and recover abandoned engine staging folders.
+- Validate numeric media settings, accept common format aliases in preset filters and localize new status messages.
+
 ## 0.2.0
 
 - DWG → PDF/DXF and DXF → PDF for 2D drawings.

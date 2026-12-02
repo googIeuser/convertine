@@ -120,15 +120,20 @@ impl ProfileStore {
     }
 }
 
-pub fn scratch_dir(fallback: &std::path::Path) -> Result<tempfile::TempDir> {
-    let dir = SCRATCH
+/// An owned, lease-marked workspace: crash recovery removes it once stale.
+pub(crate) fn scratch_dir(fallback: &std::path::Path) -> Result<crate::staging::ScratchDir> {
+    let configured = SCRATCH
         .read()
         .map_err(|_| Error::Usage("Scratch lock".into()))?
-        .clone()
-        .unwrap_or_else(|| fallback.into());
-    Ok(tempfile::Builder::new()
-        .prefix(".convertine-work-")
-        .tempdir_in(dir)?)
+        .clone();
+    if let Some(dir) = &configured {
+        // Output folders are recovered by the queue; a custom temp folder is
+        // recovered here. Only marker-owned, unlocked, stale entries are removed.
+        if let Err(error) = crate::publish::clean_stale_partials(dir, &|_| Ok(false)) {
+            tracing::warn!(%error, "partial recovery skipped");
+        }
+    }
+    crate::staging::ScratchDir::new(&configured.unwrap_or_else(|| fallback.into()))
 }
 
 /// Only fields which apply immediately; unrelated runtime policy is never applied here.

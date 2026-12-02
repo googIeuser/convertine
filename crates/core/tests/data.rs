@@ -43,6 +43,28 @@ fn csv_json_tsv_xlsx_round_trips_strings_unicode() {
     );
 }
 #[test]
+fn toml_verifies_decimal_values_independently_of_their_spelling() {
+    let d = tempfile::tempdir().unwrap();
+    let input = d.path().join("numbers.json");
+    fs::write(&input, r#"{"nested":[{"a":1.50,"b":1e5,"c":-12.300e-2}]}"#).unwrap();
+    let result = run(&input, Format::Toml, Default::default()).unwrap();
+    assert!(!result.lossless);
+    assert!(result.message.contains("Decimal numbers were rewritten"));
+    let table: toml::Value = toml::from_str(&fs::read_to_string(result.output).unwrap()).unwrap();
+    let row = &table["nested"][0];
+    assert_eq!(row["a"].as_float(), Some(1.5));
+    assert_eq!(row["b"].as_float(), Some(100000.0));
+    assert_eq!(row["c"].as_float(), Some(-0.123));
+
+    for inexact in ["9007199254740993.0", "1.00000000000000001", "1e-500"] {
+        fs::write(&input, format!(r#"{{"a":{inexact}}}"#)).unwrap();
+        assert!(matches!(
+            run(&input, Format::Toml, Default::default()),
+            Err(Error::Verification(_))
+        ));
+    }
+}
+#[test]
 fn nested_json_strategies_and_structural_losses() {
     let d = tempfile::tempdir().unwrap();
     let p = d.path().join("nested.json");

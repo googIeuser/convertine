@@ -30,7 +30,6 @@ cfb="0.14"
 pulldown-cmark={version="0.13",default-features=false}
 html5gum="0.8"
 encoding_rs="0.8"
-encoding_rs_io="0.1"
 csv="1.4"
 serde_yaml_ng="0.10"
 toml="1.2"
