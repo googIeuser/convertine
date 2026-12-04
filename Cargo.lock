@@ -774,7 +774,7 @@ dependencies = [
 
 [[package]]
 name = "convertine"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "convertine-core",
@@ -795,7 +795,7 @@ dependencies = [
 
 [[package]]
 name = "convertine-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "assert_cmd",
  "clap",
@@ -811,7 +811,7 @@ dependencies = [
 
 [[package]]
 name = "convertine-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "calamine",
  "cc",

@@ -1,6 +1,6 @@
 # Third-party engines and dependencies
 
-No GPL conversion wrapper or GPL executable is linked or bundled. Versions below are resolved in Cargo.lock / ui/package-lock.json. Native image engines are built into the binary. Optional engines are downloaded only on explicit user choice; their original copyright/license notices are retained.
+No GPL conversion wrapper or GPL executable is linked or bundled. Versions below are resolved in Cargo.lock / ui/package-lock.json. Native image engines are built into the binary. Conversion engines are not bundled: on first start the app downloads pinned, SHA-256-verified builds of the missing ones for the current user, and their original copyright/license notices are retained.
 
 | Engine / dependency | Version | License | Role |
 |---|---|---|---|
@@ -48,7 +48,7 @@ Development-only GUI test tooling: tauri-driver 2.1.0 (MIT OR Apache-2.0), Micro
 
 ## Phase 2 external-engine foundation
 
-Optional engines are never downloaded at startup and are not bundled in the Convertine installer. The explicit CLI/UI installer shows the license and requires acknowledgement before network access. Managed FFmpeg is a GPL-3.0-or-later **separate process**, including its private shared DLLs in its managed engine folder; Convertine does not link those DLLs. PATH FFmpeg licensing is inferred from its build configuration (`--enable-gpl`, `--enable-version3`, `--enable-nonfree`), with the full build's notices authoritative. LibreOffice and Pandoc are detected on demand but their installers are not executed by Convertine.
+Engines are not bundled in the Convertine installer. On first start the app downloads the pinned engines that are missing, for the current user; setup says so, Settings → Engines lists each engine with its license, and the CLI installer still requires license acknowledgement. Managed FFmpeg is a GPL-3.0-or-later **separate process**, including its private shared DLLs in its managed engine folder; Convertine does not link those DLLs. PATH FFmpeg licensing is inferred from its build configuration (`--enable-gpl`, `--enable-version3`, `--enable-nonfree`), with the full build's notices authoritative. An installed LibreOffice or Pandoc is used when found; otherwise the managed build is downloaded. The official LibreOffice MSI is unpacked per user as an administrative image (`msiexec /a`); no system installation is performed.
 
 | Dependency / tool | Version | License / treatment |
 |---|---|---|
@@ -60,7 +60,7 @@ Optional engines are never downloaded at startup and are not bundled in the Conv
 | flate2 | 1.1.11 | MIT OR Apache-2.0; decompression |
 | Managed FFmpeg | 9.0.2 Gyan full shared | GPL-3.0-or-later; opt-in external process only, not bundled |
 | Managed PDFium | 159.0.8138.0 (chromium/8138), no V8 | PDFium BSD-3-Clause and package third-party notices; build/packaging scripts MIT. Preserve package licenses. Not bundled |
-| LibreOffice | installed version, if any | MPL-2.0 / LGPL-3.0-or-later; official MSI link only, no bundled binary |
+| Managed LibreOffice | 26.8.3 official x86-64 MSI, unpacked per user | MPL-2.0 / LGPL-3.0-or-later; unmodified separate process, upstream notices kept in its folder. Not bundled |
 | Pandoc | installed version, if any | GPL-2.0-or-later; separate process, official install link only |
 
 ### Filee reference and adapted pin
@@ -119,7 +119,7 @@ Official TEMP Office validation uses LibreOffice 26.2.6 (MPL-2.0 / LGPL-3.0+ dis
 
 The desktop/CLI binaries statically include BSD libjxl 0.12.0 (Highway, Brotli, skcms), BSD libwebp 1.6.0, zlib-compatible image/compression code, bundled SQLite, pure Rust PDF/archive/data engines, and OFL Noto Sans for native Unicode text PDF. Tauri/WebView2 is the desktop host; WebView2 is a Windows prerequisite/bootstrap prerequisite, not a GPL codec. ZIP/7Z/TAR/XZ support is Rust code, not a bundled 7-Zip executable. See DEPENDENCY_LICENSES.md for resolved transitive licenses.
 
-FFmpeg/FFprobe, PDFium, LibreOffice and Pandoc are **not** inside the installer or portable ZIP. FFmpeg and PDFium have explicitly accepted, hash-verified managed downloads. GPL FFmpeg and GPL Pandoc run as separate processes, never as linked libraries. PDFium's dynamic DLL and its own notices are separate optional engine files. LibreOffice's MPL/LGPL distribution remains separately installed. No Ghostscript, calibre, GPL JPEG XL wrapper, or updater engine is bundled.
+FFmpeg/FFprobe, PDFium, LibreOffice and Pandoc are **not** inside the installer or portable ZIP. FFmpeg, PDFium, LibreOffice, Pandoc, LibreDWG and the HEIC decoder are hash-verified managed downloads installed for the current user on first start. GPL FFmpeg and GPL Pandoc run as separate processes, never as linked libraries. PDFium's dynamic DLL and its own notices are separate optional engine files. LibreOffice's MPL/LGPL distribution is the unmodified official build in its own engine folder. No Ghostscript, calibre, GPL JPEG XL wrapper, or updater engine is bundled.
 
 New distribution dependencies: tauri-plugin-notification 2.8.0 (MIT OR Apache-2.0), notify-rust 4.19.0 (MIT OR Apache-2.0), tauri-winrt-notification 0.8.1 (MIT OR Apache-2.0), tracing-serde 0.2.0 (MIT). Tray support is a Tauri feature, using tray-icon 0.25.1 (MIT OR Apache-2.0), already included through Tauri's dependency graph. Development-only ctor 0.6.3 / dtor 0.1.1 (Apache-2.0 OR MIT) isolate all Rust test engine/settings defaults before test threads start. Development-only psutil 7.2.2 (BSD-3-Clause) samples stress-test process memory; it is not shipped.
 
@@ -150,4 +150,4 @@ The local worker ships with the official [CPython 3.13.17 Windows embeddable dis
 
 [LibreDWG](https://github.com/LibreDWG/libredwg/releases/tag/0.15) (GPL-3.0-or-later) and [pillow-heif](https://pypi.org/project/pillow-heif/1.9.0/) (BSD-3-Clause, with LGPL/GPL HEVC dependencies) are downloaded separately from upstream with pinned hashes. The CAD and photo adapters execute as child processes.
 
-The Windows installer provisions WebView2 through Tauri and retrieves the Microsoft Visual C++ runtime from Microsoft's download server if needed. Setup downloads and verifies the official LibreOffice MSI before running it separately. The update client uses [tauri-plugin-updater](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/updater) (MIT OR Apache-2.0) and verifies the signature and its bound version before launching an installer.
+The Windows installer provisions WebView2 through Tauri and retrieves the Microsoft Visual C++ runtime from Microsoft's download server if needed. The app downloads and verifies the official LibreOffice MSI and unpacks it for the current user; setup does not run it. The update client uses [tauri-plugin-updater](https://github.com/tauri-apps/plugins-workspace/tree/v2/plugins/updater) (MIT OR Apache-2.0) and verifies the signature and its bound version before launching an installer.
