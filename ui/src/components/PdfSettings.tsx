@@ -1,15 +1,37 @@
 import Dropdown from './Dropdown';
 import { tr as t } from '../i18n';
-import type { PdfOptions } from '../model';
+import type { Format, PdfOptions } from '../model';
 export const pdfDefaults: PdfOptions = { action: null, pages: [], degrees: 90 };
+/** Documents the core renders to PNG/JPEG/TIFF page folders by way of PDF. */
+const PAGE_DOCUMENTS: Format[] = [
+  'docx',
+  'doc',
+  'odt',
+  'rtf',
+  'pptx',
+  'xlsx',
+  'html',
+  'markdown',
+  'txt',
+];
+const PAGE_IMAGES: Format[] = ['png', 'jpeg', 'tiff'];
+export function documentPages(formats: (Format | undefined)[], target: Format): boolean {
+  return (
+    formats.length > 0 &&
+    PAGE_IMAGES.includes(target) &&
+    formats.every((f) => f !== undefined && PAGE_DOCUMENTS.includes(f))
+  );
+}
 export default function PdfSettings({
   value,
   set,
   tools,
+  notice = t.pdfToolNotice,
 }: {
   value: PdfOptions;
   set: (v: PdfOptions) => void;
   tools: boolean;
+  notice?: string;
 }) {
   const pages = value.page_text ?? value.pages.join(',');
   const parsed = parsePdfPages(pages);
@@ -49,7 +71,7 @@ export default function PdfSettings({
           />
         </>
       )}
-      <small>{t.pdfToolNotice}</small>
+      <small>{notice}</small>
     </div>
   );
 }

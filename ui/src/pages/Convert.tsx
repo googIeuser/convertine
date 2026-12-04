@@ -7,7 +7,7 @@ import CompressionAnalysis from '../components/CompressionAnalysis';
 import PreviewPanel from '../components/PreviewPanel';
 import '../preview.css';
 import DataSettings, { dataDefaults } from '../components/DataSettings';
-import PdfSettings, { pdfDefaults, parsePdfPages } from '../components/PdfSettings';
+import PdfSettings, { documentPages, pdfDefaults, parsePdfPages } from '../components/PdfSettings';
 import MediaSettings, { useMediaPlan } from '../components/MediaSettings';
 import CategoryIcon from '../components/CategoryIcon';
 import { isMedia, mediaDefaults } from '../lib/media';
@@ -71,6 +71,12 @@ export default function Convert({ w }: { w: Workspace }) {
     ? (statusByPath.get(previewInput)?.output ?? undefined)
     : undefined;
   const sourcePdf = files.length > 0 && files.every((f) => f.info?.format === 'pdf');
+  // DOCX/PPTX/XLSX… → PNG/JPEG/TIFF renders pages like a PDF source.
+  const docPages = documentPages(
+    files.map((f) => f.info?.format),
+    target,
+  );
+  const paged = sourcePdf || docPages;
   const cad = files.some((f) => isCad(f.info?.format));
   const photo = files.some((f) => isSpecialtyPhoto(f.info?.format, target));
   const mergePhotos = target === 'pdf' && canMergePhotos(files);
@@ -265,11 +271,12 @@ export default function Convert({ w }: { w: Workspace }) {
                 {t.pdfMerge}
               </label>
             )}
-            {sourcePdf && (
+            {paged && (
               <PdfSettings
                 value={options.pdf ?? pdfDefaults}
-                tools={target === 'pdf'}
+                tools={sourcePdf && target === 'pdf'}
                 set={(v) => opt('pdf', v)}
+                notice={docPages ? t.documentPagesNotice : t.pdfToolNotice}
               />
             )}
             <label>{t.output}</label>
@@ -340,7 +347,7 @@ export default function Convert({ w }: { w: Workspace }) {
                     {t.lossless}
                   </label>
                 )}
-                {!sourcePdf && ['jpeg', 'webp', 'jxl', 'avif'].includes(target) && (
+                {!paged && ['jpeg', 'webp', 'jxl', 'avif'].includes(target) && (
                   <>
                     <label className="range-label">
                       {t.quality}
@@ -356,33 +363,35 @@ export default function Convert({ w }: { w: Workspace }) {
                     />
                   </>
                 )}
-                {((target === 'pdf' && !cad) || sourcePdf) && (
+                {((target === 'pdf' && !cad) || paged) && (
                   <>
                     <label>{t.dpi}</label>
                     <NumberField
                       label={t.dpi}
-                      min={sourcePdf ? 36 : 10}
-                      max={sourcePdf ? 1200 : 2400}
+                      min={paged ? 36 : 10}
+                      max={paged ? 1200 : 2400}
                       value={options.dpi}
                       onChange={(v) => opt('dpi', v)}
                     />
                   </>
                 )}
-                {!media && ['png', 'jpeg', 'webp', 'jxl', 'tiff', 'avif'].includes(target) && (
-                  <>
-                    <label>{t.metadataMode}</label>
-                    <Dropdown
-                      label={t.metadataMode}
-                      value={options.metadata ?? 'keep'}
-                      onChange={(v) => opt('metadata', v as Options['metadata'])}
-                      items={[
-                        { value: 'keep', label: t.metadataKeep },
-                        { value: 'strip', label: t.metadataStrip },
-                      ]}
-                    />
-                    <small>{t.metadataLimits}</small>
-                  </>
-                )}
+                {!media &&
+                  !docPages &&
+                  ['png', 'jpeg', 'webp', 'jxl', 'tiff', 'avif'].includes(target) && (
+                    <>
+                      <label>{t.metadataMode}</label>
+                      <Dropdown
+                        label={t.metadataMode}
+                        value={options.metadata ?? 'keep'}
+                        onChange={(v) => opt('metadata', v as Options['metadata'])}
+                        items={[
+                          { value: 'keep', label: t.metadataKeep },
+                          { value: 'strip', label: t.metadataStrip },
+                        ]}
+                      />
+                      <small>{t.metadataLimits}</small>
+                    </>
+                  )}
                 <label>{t.conflict}</label>
                 <Dropdown
                   label={t.conflict}
@@ -400,7 +409,7 @@ export default function Convert({ w }: { w: Workspace }) {
               <ShieldCheck size={17} />
               <span>{t.losslessNotice}</span>
             </div>
-            {sourcePdf &&
+            {paged &&
               parsePdfPages(options.pdf?.page_text ?? options.pdf?.pages.join(',') ?? '') ===
                 null && <p role="alert">{t.pdfPages}</p>}
             <button
@@ -412,7 +421,7 @@ export default function Convert({ w }: { w: Workspace }) {
                 !files.length ||
                 !targets.includes(target) ||
                 !!mediaPlan.error ||
-                (sourcePdf &&
+                (paged &&
                   parsePdfPages(options.pdf?.page_text ?? options.pdf?.pages.join(',') ?? '') ===
                     null)
               }

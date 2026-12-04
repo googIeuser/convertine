@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Render DOCX, DOC, ODT, RTF, PPTX, XLSX, HTML, Markdown and TXT documents to PNG, JPEG or TIFF page folders: one verified image per page or slide, with page range and DPI options.
+
 ## 0.3.0
 
 - Export frames from rotated videos and convert PNG/JPEG images with large metadata blocks.

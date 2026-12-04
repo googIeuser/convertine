@@ -1,8 +1,8 @@
 mod adapters;
 mod text_pdf;
 use crate::{
-    Capability, Conversion, Error, Fidelity, Format, OutputShape, Registry, Request, Result,
-    external::*, staging,
+    Capability, Conversion, Error, Fidelity, Format, OutputShape, Parameter, Registry, Request,
+    Result, external::*, staging,
 };
 pub use adapters::profile as security_profile;
 pub use adapters::{libreoffice_args, pandoc_args};
@@ -99,6 +99,8 @@ const PANDOC: &[(Format, Format)] = &[
     (Format::Docx, Format::Html),
     (Format::Docx, Format::Txt),
 ];
+/// Page-image targets: documents that can become PDF render each page to a folder.
+pub const PAGE_IMAGES: [Format; 3] = [Format::Png, Format::Jpeg, Format::Tiff];
 impl Registry {
     pub fn documents(mut self, manager: &EngineManager) -> Self {
         for (id, pairs) in [(EngineId::Libreoffice, OFFICE), (EngineId::Pandoc, PANDOC)] {
@@ -109,7 +111,36 @@ impl Registry {
                 self.capabilities.push(Capability{source,target,engine_id:if id==EngineId::Pandoc{"pandoc"}else{"libreoffice"},required_deps:if id==EngineId::Pandoc{"Pandoc (external GPL process)"}else{"LibreOffice (external process)"},lossless_class:Fidelity::Lossy,metadata:"Document semantics/layout may change; macros never intentionally executed",resource_class:"isolated profile; bounded external process, 180s timeout",animation:false,multipage:true,params:vec![],output_shape:OutputShape::File,limitations:"Requires installed tool; adapter tests only on this machine. PDF→DOCX layout fidelity not guaranteed. No macros/filters, isolated LibreOffice profile.",cost:4});
             }
         }
-        self.specialty(manager)
+        self.document_pages(manager).specialty(manager)
+    }
+    /// DOCX/PPTX/XLSX/… → PNG/JPEG/TIFF page folders: the document is converted to
+    /// PDF first (route chosen by `path`), then PDFium renders each page.
+    /// Only a path check here: loading PDFium would block on an active render.
+    fn document_pages(mut self, manager: &EngineManager) -> Self {
+        if manager.resolve(EngineId::Pdfium).ok().flatten().is_none() {
+            return self;
+        }
+        let sources = self
+            .capabilities
+            .iter()
+            .filter(|c| {
+                c.target == Format::Pdf && (c.source.is_document() || c.source == Format::Xlsx)
+            })
+            .map(|c| c.source)
+            .collect::<std::collections::BTreeSet<_>>();
+        for source in sources {
+            for target in PAGE_IMAGES {
+                if self
+                    .capabilities
+                    .iter()
+                    .any(|c| c.source == source && c.target == target)
+                {
+                    continue;
+                }
+                self.capabilities.push(Capability{source,target,engine_id:"document_pages",required_deps:"Document→PDF engine + managed/PATH pdfium.dll",lossless_class:Fidelity::Lossy,metadata:"Rendered page images; document metadata not preserved",resource_class:"document→PDF step, then 1 native PDF render; decoded pixel memory budget",animation:false,multipage:true,params:vec![Parameter{id:"dpi",min:36.,max:1200.,meaning:"Page raster DPI; 72pt = 1 inch"},Parameter{id:"pages",min:1.,max:10000.,meaning:"Ordered 1-based pages/slides/ranges"}],output_shape:OutputShape::Directory,limitations:"Verified page folder (one image per page/slide). Layout follows the document→PDF engine; fonts missing on this machine may be substituted.",cost:6});
+            }
+        }
+        self
     }
     pub fn with_documents(manager: &EngineManager) -> Self {
         Self::default().documents(manager)
@@ -175,7 +206,13 @@ pub fn convert_with_manager(
     }
     let input = &req.inputs[0];
     let info = crate::inspect(input)?;
-    let route = Registry::with_documents(manager).path(info.format, req.to)?;
+    // Page images: reach PDF with the document engines, then render with PDFium.
+    let page_images = PAGE_IMAGES.contains(&req.to);
+    if page_images {
+        manager.require(EngineId::Pdfium)?;
+    }
+    let goal = if page_images { Format::Pdf } else { req.to };
+    let route = Registry::with_documents(manager).path(info.format, goal)?;
     if route
         .iter()
         .any(|c| !matches!(c.engine_id, "text_pdf" | "libreoffice" | "pandoc"))
@@ -227,6 +264,40 @@ pub fn convert_with_manager(
         }
         verify(&output, edge.target, cancel)?;
         source = output;
+    }
+    if page_images {
+        // Rendered next to the destination so publishing is a same-volume rename.
+        let stage = staging::ScratchDir::new(&req.output_dir)?;
+        let paths = crate::pdf::render(
+            manager,
+            &source,
+            stage.path(),
+            req.to,
+            &req.options.pdf.pages,
+            req.options.dpi,
+            cancel,
+        )?;
+        if paths.is_empty() {
+            return Err(Error::Verification("Document page images".into()));
+        }
+        let mut output_bytes = 0;
+        for path in &paths {
+            output_bytes += fs::metadata(path)?.len();
+        }
+        let dest = req.output_dir.join(staging::output_name(
+            input,
+            &format!("{}-pages", req.to.extension()),
+        )?);
+        let (output, skipped) =
+            staging::publish_directory(stage, &dest, req.conflict, &req.inputs, cancel)?;
+        return Ok(Conversion {
+            output,
+            input_bytes: info.bytes,
+            output_bytes,
+            skipped,
+            lossless: false,
+            message: "Document converted to PDF, then every page image was reopened and verified. Layout follows the document engine; missing fonts may be substituted.".into(),
+        });
     }
     let stage = staging::FileStage::new(&req.output_dir)?;
     fs::copy(&source, stage.path())?;

@@ -63,6 +63,87 @@ fn windows_1254_text_converts_to_pdf_with_exact_turkish_glyphs() {
     );
 }
 #[test]
+fn document_page_images_are_offered_through_pdf_when_pdfium_is_present() {
+    let d = tempfile::tempdir().unwrap();
+    let root = d.path().join("engines");
+    let manager = external::EngineManager::new(root.clone());
+    if manager
+        .resolve(external::EngineId::Pdfium)
+        .unwrap()
+        .is_none()
+    {
+        // No PDFium: page images are never offered.
+        assert!(
+            !Registry::with_documents(&manager)
+                .targets(Format::Txt)
+                .contains(&Format::Png)
+        );
+    }
+    fs::create_dir_all(root.join("pdfium/bin")).unwrap();
+    fs::write(root.join("pdfium/bin/pdfium.dll"), b"planted").unwrap();
+    fs::create_dir_all(root.join("libreoffice/program")).unwrap();
+    fs::write(root.join("libreoffice/program/soffice.exe"), b"planted").unwrap();
+    let reg = Registry::with_documents(&manager);
+    for source in [Format::Pptx, Format::Docx, Format::Xlsx, Format::Txt] {
+        let targets = reg.targets(source);
+        for to in [Format::Png, Format::Jpeg, Format::Tiff] {
+            assert!(targets.contains(&to), "{source:?} → {to:?}");
+            let route = reg.path(source, to).unwrap();
+            assert_eq!(route.len(), 1);
+            assert_eq!(route[0].output_shape, OutputShape::Directory);
+        }
+        // Page folders are never an intermediate step.
+        assert!(!targets.contains(&Format::Webp), "{source:?} → WebP");
+    }
+    // Conversion reaches PDF with the document engine, then renders.
+    assert!(
+        reg.path(Format::Pptx, Format::Pdf)
+            .unwrap()
+            .iter()
+            .all(|c| c.engine_id == "libreoffice")
+    );
+    // PDF sources keep their own PDFium capabilities; no duplicates are added.
+    assert!(
+        reg.capabilities
+            .iter()
+            .all(|c| c.engine_id != "document_pages" || c.source != Format::Pdf)
+    );
+}
+#[test]
+fn text_renders_to_verified_page_images_if_pdfium_installed() {
+    let manager = external::EngineManager::new(external::EngineManager::default_root().unwrap());
+    if manager
+        .resolve(external::EngineId::Pdfium)
+        .unwrap()
+        .is_none()
+    {
+        eprintln!("SKIP document page images: pdfium.dll missing");
+        return;
+    }
+    let d = tempfile::tempdir().unwrap();
+    let input = d.path().join("slides.txt");
+    fs::write(&input, "Türkçe sayfa ğüşöç İı\n".repeat(60)).unwrap();
+    let mut options = Options::default();
+    options.dpi = 72.;
+    let out = convert(
+        &Request {
+            inputs: vec![input],
+            to: Format::Png,
+            output_dir: d.path().join("out"),
+            options,
+            conflict: Conflict::Rename,
+        },
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    assert!(out.output.is_dir());
+    assert!(out.output.ends_with("slides.png-pages"));
+    let pages = fs::read_dir(&out.output).unwrap().count();
+    assert_eq!(pages, 2, "60 lines at 47 per A4 page");
+    let first = image::open(out.output.join("page-0001.png")).unwrap();
+    assert_eq!((first.width(), first.height()), (595, 842));
+}
+#[test]
 fn document_argv_isolated_profiles_and_literal_unicode_paths() {
     let d = tempfile::tempdir().unwrap();
     let input = d.path().join("-çalışma & words.docx");

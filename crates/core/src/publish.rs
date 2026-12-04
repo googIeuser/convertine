@@ -188,7 +188,8 @@ fn convert_inner(
         .and_then(|p| detect::inspect_cancellable(p, cancel).ok());
     if first.as_ref().is_some_and(|i| {
         i.format.is_document()
-            || (i.format == Format::Xlsx && req.to == Format::Pdf)
+            || (i.format == Format::Xlsx
+                && (req.to == Format::Pdf || crate::documents::PAGE_IMAGES.contains(&req.to)))
             || (i.format == Format::Pdf && req.to == Format::Docx)
     }) {
         return crate::documents::convert_request(req, cancel);

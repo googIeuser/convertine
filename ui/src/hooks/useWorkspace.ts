@@ -16,7 +16,7 @@ import { applyTheme } from '../lib/theme';
 import { tr as t, setLanguage } from '../i18n';
 import { type Preferences, structuredOutput } from '../lib/preferences';
 import { profileStem, type Profile } from '../lib/profiles';
-import { parsePdfPages } from '../components/PdfSettings';
+import { documentPages, parsePdfPages } from '../components/PdfSettings';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -308,8 +308,14 @@ export function useWorkspace() {
       if (!selected.length) return;
       setBatchNotice(files.length - selected.length);
       const sourcePdf = selected.every((f) => f.info?.format === 'pdf');
+      const paged =
+        sourcePdf ||
+        documentPages(
+          selected.map((f) => f.info?.format),
+          target,
+        );
       if (
-        sourcePdf &&
+        paged &&
         parsePdfPages(options.pdf?.page_text ?? options.pdf?.pages.join(',') ?? '') === null
       )
         throw new Error(t.pdfPages);
@@ -319,7 +325,7 @@ export function useWorkspace() {
         options: {
           ...options,
           pdf: {
-            pages: sourcePdf ? (options.pdf?.pages ?? []) : [],
+            pages: paged ? (options.pdf?.pages ?? []) : [],
             degrees: options.pdf?.degrees ?? 90,
             action: sourcePdf && target === 'pdf' ? action : null,
           },

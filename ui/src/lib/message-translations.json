@@ -70,6 +70,8 @@
   "No media stream found": "Medya akışı bulunamadı",
   "PDF page range": "PDF sayfa aralığı",
   "PDF text output": "PDF metin çıktısı",
+  "Document page images": "Belge sayfa görüntüleri",
+  "Document converted to PDF, then every page image was reopened and verified. Layout follows the document engine; missing fonts may be substituted.": "Belge PDF’e çevrildi, ardından her sayfa görüntüsü yeniden açılarak doğrulandı. Düzen belge motoruna bağlıdır; eksik yazı tipleri benzeriyle değiştirilebilir.",
   "PDFium output reopened and verified; PDF layout is preserved only in raster images.": "PDFium çıktısı yeniden açılarak doğrulandı; PDF düzeni yalnız raster görüntüde korunur.",
   "Password-protected PDFs are unsupported": "Parolalı PDF desteklenmiyor",
   "PDF object/page limit": "PDF nesne/sayfa sınırı",
