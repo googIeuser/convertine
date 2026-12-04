@@ -53,7 +53,9 @@ class Driver:
         hp, np = port(), port()
         self.base = f'http://127.0.0.1:{hp}'
         env = {**os.environ, 'CONVERTINE_SMOKE_DATA': str(self.work),
-               'CONVERTINE_DATA_DIR': str(self.work), 'CONVERTINE_ENGINES_DIR': str(self.work / 'engines')}
+               'CONVERTINE_DATA_DIR': str(self.work), 'CONVERTINE_ENGINES_DIR': str(self.work / 'engines'),
+               # Audits assert on missing engines; keep first-start downloads out of them.
+               'CONVERTINE_NO_AUTO_ENGINES': '1'}
         self.log = (self.work / 'driver.log').open('w', encoding='utf-8')
         self.process = subprocess.Popen([shutil.which('tauri-driver') or str(Path.home()/'.cargo/bin/tauri-driver.exe'),
             '--port', str(hp), '--native-port', str(np), '--native-driver', str(ROOT/'.deps/webdriver/msedgedriver.exe')],

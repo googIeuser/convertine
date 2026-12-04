@@ -130,7 +130,9 @@ impl EngineManager {
                     r.cached = true;
                 } else {
                     let mut spec = ProcessSpec::new(path.clone());
-                    spec.timeout = Duration::from_secs(5);
+                    // LibreOffice starts slowly: ~4 s warm, ~10 s on first run.
+                    spec.timeout =
+                        Duration::from_secs(if id == EngineId::Libreoffice { 30 } else { 5 });
                     spec.output_limit = 65536;
                     spec.args.push(
                         if matches!(id, EngineId::Ffmpeg | EngineId::Ffprobe) {
@@ -204,7 +206,7 @@ fn details(id: EngineId) -> (&'static str, &'static str, &'static str, &'static 
             "Build-dependent LGPL/GPL; managed package GPL-3.0-or-later",
             "MP4,MOV,MKV,AVI,WebM,WMV,FLV,MPEG,TS,MP3,WAV,FLAC,AAC,M4A,ALAC,OGG,OPUS,AIFF,WMA",
             "https://www.gyan.dev/ffmpeg/builds/",
-            "Managed GPL build is optional and runs as a separate process; never bundled. FFprobe is installed with FFmpeg.",
+            "Managed GPL build is installed automatically and runs as a separate process; never linked. FFprobe is installed with FFmpeg.",
         ),
         EngineId::Pdfium => (
             "BSD-3-Clause + third-party notices; binary build scripts MIT",
@@ -216,7 +218,7 @@ fn details(id: EngineId) -> (&'static str, &'static str, &'static str, &'static 
             "MPL-2.0 / LGPL-3.0-or-later",
             "DOCX,DOC,ODT,RTF,PPTX,XLSX,PDF",
             "https://www.libreoffice.org/download/download-libreoffice/",
-            "Windows setup installs LibreOffice from the official MSI.",
+            "Installed automatically for this user from the official MSI; no administrator permission needed.",
         ),
         EngineId::Pandoc => (
             "GPL-2.0-or-later; external process only",
@@ -234,7 +236,7 @@ fn details(id: EngineId) -> (&'static str, &'static str, &'static str, &'static 
             "BSD-3-Clause / LGPL / GPL (HEVC codecs)",
             "HEIC,HEIF",
             "https://pypi.org/project/pillow-heif/1.9.0/",
-            "The Windows setup can install the HEIC decoder into the image worker.",
+            "The HEIC decoder is installed automatically into the image worker.",
         ),
     }
 }

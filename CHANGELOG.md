@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Render DOCX, DOC, ODT, RTF, PPTX, XLSX, HTML, Markdown and TXT documents to PNG, JPEG or TIFF page folders: one verified image per page or slide, with page range and DPI options.
+- Install every conversion engine automatically: the app downloads missing engines in the background on first start, with a progress bar and retry, and setup no longer asks about engines.
+- LibreOffice is now a managed engine installed per user from the official MSI, so it no longer needs administrator permission.
+- Fix LibreOffice conversions failing with "file not found" when the output folder path is long.
 
 ## 0.3.0
 

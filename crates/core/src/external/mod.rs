@@ -2,7 +2,7 @@
 mod install;
 mod inventory;
 mod package;
-pub use install::{EngineInstallSpec, manifest};
+pub use install::{AUTO_ENGINES, EngineInstallSpec, manifest};
 mod manager;
 mod process;
 #[cfg(windows)]

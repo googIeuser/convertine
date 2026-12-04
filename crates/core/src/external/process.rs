@@ -12,6 +12,9 @@ use std::{
 pub struct ProcessSpec {
     pub program: PathBuf,
     pub args: Vec<OsString>,
+    /// Appended verbatim after `args` (Windows only), for programs such as
+    /// msiexec that parse `PROPERTY="value"` themselves.
+    pub raw_args: Vec<OsString>,
     pub env: Vec<(OsString, OsString)>,
     pub timeout: Duration,
     /// Combined stdout + stderr hard bound; readers discard excess while the job is killed.
@@ -68,6 +71,7 @@ impl ProcessSpec {
         Self {
             program,
             args: vec![],
+            raw_args: vec![],
             env: vec![],
             timeout: Duration::from_secs(300),
             output_limit: 2 * 1024 * 1024,
@@ -120,6 +124,13 @@ pub(crate) fn run_process_in(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        for arg in &spec.raw_args {
+            cmd.raw_arg(arg);
+        }
+    }
     #[cfg(windows)]
     let job = super::windows::ProcessJob::new(&mut cmd)?;
     #[cfg(not(windows))]

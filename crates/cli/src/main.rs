@@ -92,7 +92,7 @@ enum EngineCommand {
         #[arg(long)]
         accept_license: bool,
     },
-    /// Install the missing Windows setup engines in the current user's data folder.
+    /// Install every missing engine (LibreOffice included) for the current user; no administrator permission.
     InstallMissing {
         #[arg(long)]
         accept_license: bool,
@@ -222,26 +222,11 @@ fn run(cli: &Cli) -> Result<u8> {
                             "Engine licenses must be accepted in setup".into(),
                         ));
                     }
-                    let mut failures = Vec::new();
-                    for id in [
-                        EngineId::Libredwg,
-                        EngineId::Heic,
-                        EngineId::Pdfium,
-                        EngineId::Ffmpeg,
-                        EngineId::Pandoc,
-                    ] {
-                        let present = if id == EngineId::Ffmpeg {
-                            manager.resolve(id)?.is_some()
-                                && manager.resolve(EngineId::Ffprobe)?.is_some()
-                        } else {
-                            manager.resolve(id)?.is_some()
-                        };
-                        if !present
-                            && let Err(error) = manager.install(id, true, &CANCELLED, &|_, _| {})
-                        {
-                            failures.push(format!("{}: {error}", id.name()));
-                        }
-                    }
+                    let failures = manager
+                        .install_missing(&CANCELLED, &|_, _, _| {})?
+                        .into_iter()
+                        .map(|(id, error)| format!("{}: {error}", id.name()))
+                        .collect::<Vec<_>>();
                     if !failures.is_empty() {
                         return Err(Error::Input(failures.join("\n")));
                     }

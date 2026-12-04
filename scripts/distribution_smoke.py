@@ -163,7 +163,8 @@ with tempfile.TemporaryDirectory(prefix='convertine-install-') as temp:
         assert snapshot(keys[0]) is not None and snapshot(keys[1]) is not None
         record('silent-install-default',explorer_registered=True,bytes=installer.stat().st_size)
         artifacts=out/'installed';artifacts.mkdir(exist_ok=True)
-        desktop_smoke(folder/'convertine.exe',{**{k:v for k,v in os.environ.items() if not k.startswith('CONVERTINE_')},'APPDATA':str(work/'private-roaming'),'LOCALAPPDATA':str(work/'private-local')},False,artifacts)
+        # First-start engine downloads (hundreds of MB) are outside this smoke.
+        desktop_smoke(folder/'convertine.exe',{**{k:v for k,v in os.environ.items() if not k.startswith('CONVERTINE_')},'APPDATA':str(work/'private-roaming'),'LOCALAPPDATA':str(work/'private-local'),'CONVERTINE_NO_AUTO_ENGINES':'1'},False,artifacts)
         uninstall(folder);installed=False
         # Exercise the same explicit opt-out used by the installer checkbox.
         subprocess.run([str(installer),'/S','/NODESKTOP','/NOEXPLORER',f'/D={folder}'],check=True,timeout=90);installed=True
@@ -175,7 +176,7 @@ with tempfile.TemporaryDirectory(prefix='convertine-install-') as temp:
         uninstall(folder);installed=False
         portable_folder=work/'portable';portable_folder.mkdir()
         with zipfile.ZipFile(portable) as archive:archive.extractall(portable_folder)
-        clean_env={k:v for k,v in os.environ.items() if k not in ('CONVERTINE_DATA_DIR','CONVERTINE_SETTINGS_DB','CONVERTINE_ENGINES_DIR','CONVERTINE_SMOKE_DATA')}
+        clean_env={**{k:v for k,v in os.environ.items() if k not in ('CONVERTINE_DATA_DIR','CONVERTINE_SETTINGS_DB','CONVERTINE_ENGINES_DIR','CONVERTINE_SMOKE_DATA')},'CONVERTINE_NO_AUTO_ENGINES':'1'}
         portable_before={k:snapshot(k) for k in keys}
         artifacts=out/'portable';artifacts.mkdir(exist_ok=True)
         desktop_smoke(portable_folder/'convertine.exe',clean_env,True,artifacts)

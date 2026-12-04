@@ -145,6 +145,10 @@ const turkish = {
     'Belge düzeyi yer imleri ve dijital imzalar korunmaz. Metin çıkarma OCR yapmaz. Raster sayfalar ayrı bir klasöre yazılır.',
   documentPagesNotice:
     'Belge önce PDF’e çevrilir, sonra her sayfa/slayt ayrı bir görsel olarak klasöre yazılır. Bu bilgisayarda olmayan yazı tipleri benzeriyle değiştirilebilir.',
+  engineSetupRunning: 'Dönüştürme motorları hazırlanıyor:',
+  engineSetupFailed: 'Bazı motorlar kurulamadı:',
+  engineSetupHint: 'İnternet bağlantısını kontrol edip tekrar deneyin.',
+  engineSetupRetry: 'Tekrar dene',
 
   mediaMode: 'Medya işlemi',
   mediaAuto: 'Otomatik',
@@ -507,6 +511,10 @@ const english: typeof turkish = {
     'Document bookmarks and digital signatures are not preserved. Text extraction does not perform OCR. Rendered pages are saved in a separate folder.',
   documentPagesNotice:
     'The document is converted to PDF first, then each page/slide is saved as a separate image in a folder. Fonts missing on this computer may be substituted.',
+  engineSetupRunning: 'Preparing conversion engines:',
+  engineSetupFailed: 'Some engines could not be installed:',
+  engineSetupHint: 'Check the internet connection and try again.',
+  engineSetupRetry: 'Retry',
   mediaMode: 'Media operation',
   mediaAuto: 'Automatic',
   mediaRemux: 'Remux · stream copy',

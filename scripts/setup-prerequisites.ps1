@@ -1,29 +1,8 @@
-param([switch]$LibreOffice)
+# Visual C++ runtime only; LibreOffice and the other engines are installed per
+# user by Convertine itself (engines install-missing / first launch).
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-if ($LibreOffice) {
-    if (Test-Path -LiteralPath (Join-Path $env:ProgramW6432 'LibreOffice/program/soffice.exe')) {
-        exit 0
-    }
-    $installer = Join-Path ([System.IO.Path]::GetTempPath()) ("convertine-office-" + [guid]::NewGuid() + ".msi")
-    $digest = '0E6918C273EABBDBBD800EE0DACBBF130A14C13C2E4CEC861B06DD59E015BF94'
-    try {
-        try {
-            $url = 'https://download.documentfoundation.org/libreoffice/stable/26.8.3/win/x86_64/LibreOffice_26.8.3_Win_x86-64.msi'
-            Invoke-WebRequest -UseBasicParsing $url -OutFile $installer -TimeoutSec 600
-        } catch {
-            $url = 'https://downloadarchive.documentfoundation.org/libreoffice/old/26.8.3.1/win/x86_64/LibreOffice_26.8.3.1_Win_x86-64.msi'
-            Invoke-WebRequest -UseBasicParsing $url -OutFile $installer -TimeoutSec 600
-        }
-        if ((Get-FileHash -LiteralPath $installer).Hash -ne $digest) {
-            throw 'LibreOffice installer SHA-256 mismatch'
-        }
-        $arguments = @('/i', ('"' + $installer + '"'), '/quiet', '/norestart')
-        $result = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList $arguments -Verb RunAs -Wait -PassThru -WindowStyle Hidden
-        exit $result.ExitCode
-    } finally { Remove-Item -LiteralPath $installer -Force -ErrorAction SilentlyContinue }
-}
 $runtimePath = 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64'
 foreach ($view in 'Registry64', 'Registry32') {
     $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view)

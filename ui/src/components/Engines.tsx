@@ -9,6 +9,7 @@ import {
   downloadPercent,
   type EnginePin,
   type EngineReport,
+  type SetupStatus,
 } from '../lib/engines';
 import { pretty } from '../lib/format';
 
@@ -31,6 +32,34 @@ export default function Engines({ fail }: { fail: (error: unknown) => void }) {
   };
   useEffect(() => {
     void refresh();
+  }, []);
+  // The launch-time setup holds the install lock: hide manual installs while it
+  // runs and show each engine as soon as it lands.
+  const [setupRunning, setSetupRunning] = useState(false);
+  const setupInstalled = useRef(0);
+  useEffect(() => {
+    let alive = true;
+    let off: (() => void) | undefined;
+    const apply = (s: SetupStatus) => {
+      if (!alive) return;
+      setSetupRunning(s.running);
+      if (s.installed.length > setupInstalled.current) void refresh();
+      setupInstalled.current = s.installed.length;
+    };
+    void listen<SetupStatus>('engine-setup', ({ payload }) => apply(payload)).then((stop) => {
+      if (alive) off = stop;
+      else stop();
+    });
+    invoke<SetupStatus>('engine_setup_status')
+      .then((s) => {
+        setupInstalled.current = s.installed.length;
+        if (alive) setSetupRunning(s.running);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      off?.();
+    };
   }, []);
   useEffect(() => {
     if (pin) dialog.current?.showModal();
@@ -108,7 +137,7 @@ export default function Engines({ fail }: { fail: (error: unknown) => void }) {
             >
               {t.engineOfficial}
             </button>
-            {canInstallEngine(engine, installing) && (
+            {canInstallEngine(engine, installing || setupRunning) && (
               <button
                 className="button"
                 onClick={() =>

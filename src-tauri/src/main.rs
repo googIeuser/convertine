@@ -20,6 +20,7 @@ use profile_commands::*;
 mod preview_commands;
 use preview_commands::*;
 mod engine_commands;
+mod engine_setup;
 use engine_commands::*;
 mod updates;
 
@@ -302,6 +303,9 @@ fn main() {
                 engines,
                 engine_io: Arc::new(tokio::sync::Semaphore::new(1)),
             });
+            // Missing engines are fetched in the background; nothing to set up by hand.
+            app.manage(engine_setup::EngineSetup::default());
+            engine_setup::start(app.handle().clone());
             storage::create_windows(app, &initial_windows, &dir, &preferences)?;
             lifecycle::install_tray(app.handle())?;
             lifecycle::start_monitor(app.handle().clone());
@@ -402,6 +406,8 @@ fn main() {
             engine_install,
             engine_open_site,
             engine_open_license,
+            engine_setup::engine_setup_status,
+            engine_setup::engine_setup_retry,
             media_catalog,
             media_plan,
             file_preview,
@@ -411,6 +417,7 @@ fn main() {
     match app {
         Ok(app) => app.run(|handle, event| {
             if let tauri::RunEvent::Exit = event {
+                handle.state::<engine_setup::EngineSetup>().cancel();
                 handle.state::<Backend>().watcher.stop();
                 handle.state::<Backend>().runtime.stop();
             }

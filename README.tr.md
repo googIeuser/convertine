@@ -12,7 +12,7 @@ Convertine, Windows 10 ve 11 için bir dosya dönüştürücüdür. Görselleri,
 
 Kurulum dosyasını veya portable ZIP'i [Releases](https://github.com/googIeuser/convertine/releases) sayfasından indirin.
 
-- **Kurulum** (`Convertine_<sürüm>_x64-setup.exe`): Geçerli kullanıcı için kurulur ve Gezgin'in sağ tık menüsüne eklenebilir. Eksik WebView2 ve Visual C++ bileşenlerini kurar. Varsayılan motor seçeneği aşağıdaki dönüştürme motorlarını da hazırlar. İnternet bağlantısı gerekir ve Windows sistem bileşenleri için yönetici izni isteyebilir.
+- **Kurulum** (`Convertine_<sürüm>_x64-setup.exe`): Geçerli kullanıcı için kurulur ve Gezgin'in sağ tık menüsüne eklenebilir. Eksik WebView2 ve Visual C++ bileşenlerini kurar; motorlar için seçim yapmanız gerekmez. İnternet bağlantısı gerekir ve Windows bu bileşenler için yönetici izni isteyebilir.
 - **Portable** (`Convertine_<sürüm>_windows-x64-portable.zip`): ZIP'in tamamını yazılabilir bir klasöre çıkarın ve `convertine.exe` dosyasını çalıştırın. Ayarlar ve geçmiş yanındaki `data` klasöründe tutulur.
 
 İkisi için de [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) (Windows 11'de zaten var) ve [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/tr-tr/cpp/windows/latest-supported-vc-redist?view=msvc-170) gerekir.
@@ -52,16 +52,16 @@ Yeni fotoğraf dönüşümleri tek bir 8 bit görüntü üretir. RAW, kamera bey
 
 ## Ek motorlar
 
-Windows kurulumunda motor seçeneği işaretliyse eksik motorlar indirilir. Portable sürümde motorları **Ayarlar → Motorlar** bölümünden ekleyebilirsiniz. Yönetilen indirmeler kurulmadan önce SHA-256 ile doğrulanır. Sessiz kurulumda motorları eklemek için `/S /ENGINES` kullanılır.
+Convertine eksik motorların hepsini ilk açılışta kendisi indirir; kurulum ve portable sürümde aynıdır. Motorlar geçerli kullanıcının motor klasörüne kurulur, bu yüzden yönetici izni gerekmez. İlerleme pencerenin üstündeki bantta görünür ve bu sırada dönüştürmeye devam edebilirsiniz. Bir motor indirilemezse (örneğin internet yoksa) bant yeniden deneme sunar, bir sonraki açılışta da tekrar denenir. İndirmeler sabit bir sürüme bağlıdır ve kurulmadan önce SHA-256 ile doğrulanır. **Ayarlar → Motorlar** her motoru lisansıyla birlikte listeler. Sessiz kurulumda motorları ilk açılıştan önce hazırlamak için `/S /ENGINES` kullanılabilir.
 
-| Motor | Ne için | Nasıl edinilir |
+| Motor | Ne için | İndirme |
 |---|---|---|
-| FFmpeg | Video ve ses | Ayarlar → Motorlar |
-| PDFium | PDF sayfalarını görsele çevirme, PDF metni | Ayarlar → Motorlar |
-| LibreOffice | Office belgeleri | Windows kurulumu resmî MSI'ı indirir. Elle kurulum için [libreoffice.org](https://www.libreoffice.org/download/download-libreoffice/) |
-| Pandoc | Markdown, HTML, DOCX | Ayarlar → Motorlar |
-| LibreDWG | DWG çiziminden PDF/DXF | Ayarlar → Motorlar |
-| HEIC çözücü | HEIC ve HEIF fotoğraflarını okuma | Ayarlar → Motorlar |
+| FFmpeg | Video ve ses | yaklaşık 100 MB |
+| PDFium | PDF ve belge sayfalarını görsele çevirme, PDF metni | yaklaşık 4 MB |
+| LibreOffice | Office belgeleri (DOCX, PPTX, XLSX, ODT ve diğerleri) | yaklaşık 375 MB; resmî MSI bu kullanıcı için açılır |
+| Pandoc | Markdown, HTML, DOCX | yaklaşık 45 MB |
+| LibreDWG | DWG çiziminden PDF/DXF | yaklaşık 13 MB |
+| HEIC çözücü | HEIC ve HEIF fotoğraflarını okuma | yaklaşık 7 MB |
 
 ## Komut satırı
 

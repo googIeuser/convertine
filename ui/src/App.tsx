@@ -7,6 +7,7 @@ import { useWorkspace } from './hooks/useWorkspace';
 import { useUpdates } from './hooks/useUpdates';
 import { tr as t, useLanguage } from './i18n';
 import Sidebar from './layout/Sidebar';
+import EngineSetupBanner from './components/EngineSetupBanner';
 import Automation from './pages/Automation';
 import Convert from './pages/Convert';
 import Home from './pages/Home';
@@ -33,6 +34,7 @@ export default function App() {
             </button>
           </div>
         )}
+        <EngineSetupBanner />
         {w.startupNotice && (
           <p className="notice" role="status">
             {t.preferencesRecovered}

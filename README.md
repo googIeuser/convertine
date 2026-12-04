@@ -12,7 +12,7 @@ Convertine is a file converter for Windows 10 and 11. It converts images, PDFs, 
 
 Get the installer or the portable ZIP from [Releases](https://github.com/googIeuser/convertine/releases).
 
-- **Installer** (`Convertine_<version>_x64-setup.exe`): installs for the current user and can add the Explorer right-click menu. Setup installs missing WebView2 and Visual C++ runtimes. The default engine selection adds the conversion engines below. Internet access is required and Windows may ask for administrator permission for system components.
+- **Installer** (`Convertine_<version>_x64-setup.exe`): installs for the current user and can add the Explorer right-click menu. Setup installs missing WebView2 and Visual C++ runtimes; there are no engine choices to make. Internet access is required and Windows may ask for administrator permission for those runtimes.
 - **Portable** (`Convertine_<version>_windows-x64-portable.zip`): extract the whole ZIP into a writable folder and run `convertine.exe`. Settings and history are kept in the `data` folder next to it.
 
 Both need [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) (already part of Windows 11) and the [Microsoft Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170).
@@ -52,16 +52,16 @@ Specialty photo paths export a single 8-bit image. RAW uses camera white balance
 
 ## Extra engines
 
-Windows setup downloads missing engines when its engine option is selected. Portable users can add them from **Settings → Engines**. Managed downloads verify SHA-256 before installation. Silent setup can opt in with `/S /ENGINES`.
+Convertine downloads every missing engine by itself the first time it starts, installed and portable alike. They go into the current user's engine folder, so no administrator permission is needed. A bar at the top of the window shows the progress, and you can keep converting while it runs. If an engine cannot be downloaded (for example offline), the bar offers a retry and the next start tries again. Downloads are pinned to an exact version and verified with SHA-256 before installation. **Settings → Engines** lists each engine with its license. Silent setup can prepare the engines before the first start with `/S /ENGINES`.
 
-| Engine | Used for | How to get it |
+| Engine | Used for | Download |
 |---|---|---|
-| FFmpeg | Video and audio | Settings → Engines |
-| PDFium | PDF pages to images, PDF text | Settings → Engines |
-| LibreOffice | Office documents | Windows setup uses the official MSI, also available from [libreoffice.org](https://www.libreoffice.org/download/download-libreoffice/) |
-| Pandoc | Markdown, HTML, DOCX | Settings → Engines |
-| LibreDWG | Read DWG files for PDF/DXF export | Settings → Engines |
-| HEIC decoder | Read HEIC and HEIF photos | Settings → Engines |
+| FFmpeg | Video and audio | about 100 MB |
+| PDFium | PDF and document pages to images, PDF text | about 4 MB |
+| LibreOffice | Office documents (DOCX, PPTX, XLSX, ODT and others) | about 375 MB; the official MSI, unpacked for this user |
+| Pandoc | Markdown, HTML, DOCX | about 45 MB |
+| LibreDWG | Read DWG files for PDF/DXF export | about 13 MB |
+| HEIC decoder | Read HEIC and HEIF photos | about 7 MB |
 
 ## Command line
 

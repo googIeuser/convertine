@@ -189,6 +189,37 @@ fn review_m5_m8_profile_blocks_links_and_paths_are_normal() {
     assert!(!args.iter().any(|a| a.to_string_lossy().contains(r"\?\")));
 }
 #[test]
+fn libreoffice_converts_into_deep_output_folders_if_installed() {
+    let manager = external::EngineManager::new(external::EngineManager::default_root().unwrap());
+    if manager
+        .resolve(external::EngineId::Libreoffice)
+        .unwrap()
+        .is_none()
+    {
+        eprintln!("SKIP deep output folder: LibreOffice is not installed");
+        return;
+    }
+    // The LibreOffice profile must not inherit the output folder's depth:
+    // under a ~160-character folder its registry paths pass MAX_PATH.
+    let d = tempfile::tempdir().unwrap();
+    let output_dir = d.path().join("a".repeat(60)).join("b".repeat(60));
+    let input = d.path().join("deep.txt");
+    fs::write(&input, "Türkçe ğüşöç").unwrap();
+    let out = documents::convert_with_manager(
+        &Request {
+            inputs: vec![input],
+            to: Format::Odt,
+            output_dir: output_dir.clone(),
+            options: Options::default(),
+            conflict: Conflict::Rename,
+        },
+        &manager,
+        &AtomicBool::new(false),
+    )
+    .unwrap();
+    assert!(out.output.starts_with(&output_dir) && out.output.is_file());
+}
+#[test]
 fn external_document_adapters_if_installed() {
     let manager = external::EngineManager::new(external::EngineManager::default_root().unwrap());
     for id in [external::EngineId::Libreoffice, external::EngineId::Pandoc] {

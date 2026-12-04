@@ -252,13 +252,27 @@ pub fn convert_with_manager(
                 spec.args = pandoc_args(&source, edge.source, edge.target, &output)?;
                 run_process(&spec, cancel, &|_| {})?;
             } else {
-                let profile = work.path().join(format!("profile-{index}"));
+                // LibreOffice builds a deep user profile (extension registries,
+                // ~140 characters below its root) and crashes once a path passes
+                // MAX_PATH, so it lives in the short system temp folder instead
+                // of next to an arbitrarily deep output folder.
+                let profile_root = tempfile::Builder::new()
+                    .prefix("convertine-office-")
+                    .tempdir()?;
+                let profile = profile_root.path().join("p");
                 adapters::profile(&profile)?;
                 let dir = work.path().join(format!("office-{index}"));
                 fs::create_dir(&dir)?;
                 spec.args = libreoffice_args(&source, edge.source, edge.target, &dir, &profile)?;
                 run_process(&spec, cancel, &|_| {})?;
                 let generated = dir.join(staging::output_name(&source, edge.target.extension())?);
+                // soffice can exit 0 after an internal failure; say so instead
+                // of surfacing the rename's bare "file not found".
+                if !generated.is_file() {
+                    return Err(Error::Input(
+                        "LibreOffice exited without writing the converted file".into(),
+                    ));
+                }
                 fs::rename(generated, &output)?;
             }
         }

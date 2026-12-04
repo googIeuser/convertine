@@ -32,7 +32,7 @@ def record(name,**data):
 def port():
     with socket.socket() as s:s.bind(('127.0.0.1',0));return s.getsockname()[1]
 http_port,native_port=port(),port()
-app_env={**os.environ,'CONVERTINE_SMOKE_DATA':str(work/'data'),'CONVERTINE_DATA_DIR':str(work/'data'),'CONVERTINE_ENGINES_DIR':str(work/'data/engines')}
+app_env={**os.environ,'CONVERTINE_SMOKE_DATA':str(work/'data'),'CONVERTINE_DATA_DIR':str(work/'data'),'CONVERTINE_ENGINES_DIR':str(work/'data/engines'),'CONVERTINE_NO_AUTO_ENGINES':'1'}
 driver=subprocess.Popen([shutil.which('tauri-driver') or str(Path.home()/'.cargo/bin/tauri-driver.exe'),'--port',str(http_port),'--native-port',str(native_port),'--native-driver',str(root/'.deps/webdriver/msedgedriver.exe')],stdout=log,stderr=subprocess.STDOUT,env=app_env,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
 base=f'http://127.0.0.1:{http_port}';session=None
 def request(method,path,data=None,timeout=90):

@@ -3,7 +3,6 @@
 Var ConvertineExplorer
 Var ConvertineExplorerCheck
 Var ConvertineEngines
-Var ConvertineEnginesCheck
 Page custom ConvertineChoices ConvertineChoicesLeave
 Function ConvertineChoices
   IfSilent 0 +2
@@ -33,24 +32,18 @@ Function ConvertineChoices
   IfErrors +3
   IntCmp $0 0 0 +2 +2
     ${NSD_Uncheck} $ConvertineExplorerCheck
+  ; Engines are not a choice: the app installs missing ones for this user in
+  ; the background on first launch (no administrator permission).
   ${If} $LANGUAGE == 1055
-    ${NSD_CreateCheckbox} 0 66u 100% 20u "Eksik dönüştürme motorlarını kur"
+    ${NSD_CreateLabel} 0 70u 100% 52u "Dönüştürme motorları (LibreOffice, FFmpeg, Pandoc, PDFium, LibreDWG, HEIC) Convertine ilk açıldığında arka planda otomatik kurulur; ek bir işlem gerekmez. Motorlar kendi lisanslarıyla dağıtılır (Ayarlar → Motorlar)."
   ${Else}
-    ${NSD_CreateCheckbox} 0 66u 100% 20u "Install missing conversion engines"
-  ${EndIf}
-  Pop $ConvertineEnginesCheck
-  ${NSD_Check} $ConvertineEnginesCheck
-  ${If} $LANGUAGE == 1055
-    ${NSD_CreateLabel} 0 90u 100% 42u "LibreDWG, HEIC, PDFium, FFmpeg, Pandoc ve LibreOffice indirilir. Bu seçim motorların lisans koşullarını kabul eder. LibreOffice yönetici izni isteyebilir."
-  ${Else}
-    ${NSD_CreateLabel} 0 90u 100% 42u "Downloads LibreDWG, HEIC, PDFium, FFmpeg, Pandoc and LibreOffice. This selection accepts the engine licenses. LibreOffice may request administrator permission."
+    ${NSD_CreateLabel} 0 70u 100% 52u "Conversion engines (LibreOffice, FFmpeg, Pandoc, PDFium, LibreDWG, HEIC) are installed automatically in the background when Convertine first starts; nothing else to do. Engines are distributed under their own licenses (Settings → Engines)."
   ${EndIf}
   Pop $0
   nsDialogs::Show
 FunctionEnd
 Function ConvertineChoicesLeave
   ${NSD_GetState} $ConvertineExplorerCheck $ConvertineExplorer
-  ${NSD_GetState} $ConvertineEnginesCheck $ConvertineEngines
 FunctionEnd
 !macro NSIS_HOOK_PREINSTALL
   ${If} $ConvertineExplorer == ""
@@ -91,7 +84,8 @@ FunctionEnd
       Abort "Microsoft Visual C++ x64 runtime installation failed."
     ${EndIf}
   ${EndIf}
-  ; Silent installs require explicit license acceptance through /ENGINES.
+  ; The app installs missing engines on first launch. Deployments that want
+  ; them ready before the first start can pass /ENGINES (all per user).
   ClearErrors
   ${GetOptions} $CMDLINE "/ENGINES" $0
   ${IfNot} ${Errors}
@@ -102,20 +96,8 @@ FunctionEnd
     DetailPrint "Installing conversion engines..."
     nsExec::ExecToLog '"$INSTDIR\cli\convertine.exe" engines install-missing --accept-license'
     Pop $0
-    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\setup-prerequisites.ps1" -LibreOffice'
-    Pop $1
-    ${If} $1 == 3010
-      SetRebootFlag true
-      StrCpy $1 0
-    ${EndIf}
     ${If} $0 != 0
-    ${OrIf} $1 != 0
-      SetErrorLevel 1
-      ${If} $LANGUAGE == 1055
-        MessageBox MB_OK|MB_ICONEXCLAMATION "Bazı motorlar kurulamadı. Mevcut motorları Ayarlar → Motorlar altında görebilirsin." /SD IDOK
-      ${Else}
-        MessageBox MB_OK|MB_ICONEXCLAMATION "Some engines could not be installed. See Settings → Engines for available engines." /SD IDOK
-      ${EndIf}
+      DetailPrint "Some engines will be completed when Convertine starts."
     ${EndIf}
   ${EndIf}
   WriteRegDWORD HKCU "Software\ConvertineDesktop" "ExplorerEnabled" $ConvertineExplorer
